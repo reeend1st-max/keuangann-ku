@@ -2706,7 +2706,7 @@ function PemasukanView(p) {
   var totalAll = allIncome.reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
 
   var cycleIncome = allIncome.filter(function (i) {
-    return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === curPeriod.cycleKey;
+    return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === selCycle;
   });
   var totalCycle = cycleIncome.reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
 
@@ -2743,11 +2743,12 @@ function PemasukanView(p) {
       React.createElement(
         "div",
         { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Total bulan ini"),
+        React.createElement("div", { className: "notion-prop-label" }, fCycle === "cycle" ? "Total masuk siklus" : "Total masuk"),
         React.createElement(
           "div",
           { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-green" }, "+" + fmt(currentTotal))
+          React.createElement("span", { className: "notion-tag notion-tag-green" }, "+" + fmt(currentTotal)),
+          fCycle === "cycle" && cycleMap[selCycle] && React.createElement("span", { style: { fontSize: 12, color: "#787774", marginLeft: 8 } }, cycleMap[selCycle].label)
         )
       ),
       React.createElement(
@@ -2772,8 +2773,8 @@ function PemasukanView(p) {
         React.createElement(
           "button",
           {
-            className: "notion-tab-btn " + (fCycle === "cycle" ? "active" : ""),
-            onClick: function () { setFCycle("cycle"); }
+            className: "notion-tab-btn " + (fCycle === "cycle" && selCycle === curPeriod.cycleKey ? "active" : ""),
+            onClick: function () { setFCycle("cycle"); setSelCycle(curPeriod.cycleKey); }
           },
           "Siklus Ini"
         ),
@@ -2927,12 +2928,12 @@ function PengeluaranView(p) {
   var total = all.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
 
   var thisCycleExpList = all.filter(function (e) {
-    return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === curPeriod.cycleKey;
+    return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === selCycle;
   });
   var thisCycleExp = thisCycleExpList.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
 
   var totalIncomeThisCycle = (p.income || []).filter(function (i) {
-    return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === curPeriod.cycleKey;
+    return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === selCycle;
   }).reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
 
   var totalIncomeAll = (p.income || []).reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
@@ -2960,6 +2961,8 @@ function PengeluaranView(p) {
   });
 
   var rows = sortNewestFirst(filtered);
+  var rowsTotal = rows.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
+  var isSubFiltered = fCat !== "Semua" || !!search;
 
   return React.createElement(
     "div",
@@ -2975,11 +2978,13 @@ function PengeluaranView(p) {
       React.createElement(
         "div",
         { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Total keluar"),
+        React.createElement("div", { className: "notion-prop-label" }, fCycle === "cycle" ? "Total keluar siklus" : "Total keluar"),
         React.createElement(
           "div",
           { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-red" }, "-" + fmt(activeExpTotal))
+          React.createElement("span", { className: "notion-tag notion-tag-red" }, "-" + fmt(activeExpTotal)),
+          fCycle === "cycle" && cycleMap[selCycle] && React.createElement("span", { style: { fontSize: 12, color: "#787774", marginLeft: 8 } }, cycleMap[selCycle].label),
+          isSubFiltered && React.createElement("span", { className: "notion-tag notion-tag-gray", style: { marginLeft: 8 } }, "Hasil filter: -" + fmt(rowsTotal))
         )
       ),
       React.createElement(
@@ -3029,8 +3034,8 @@ function PengeluaranView(p) {
         React.createElement(
           "button",
           {
-            className: "notion-tab-btn " + (fCycle === "cycle" ? "active" : ""),
-            onClick: function () { setFCycle("cycle"); }
+            className: "notion-tab-btn " + (fCycle === "cycle" && selCycle === curPeriod.cycleKey ? "active" : ""),
+            onClick: function () { setFCycle("cycle"); setSelCycle(curPeriod.cycleKey); }
           },
           "Siklus Ini"
         ),
