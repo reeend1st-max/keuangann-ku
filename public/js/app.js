@@ -1618,7 +1618,7 @@ function SavingForm(p) {
       catatan: catatan.trim(),
     });
 
-    p.showToast(p.initial ? "Mutasi tabungan diperbarui!" : (tipe === "setoran" ? "Setoran tabungan berhasil ditambahkan!" : "Penarikan tabungan berhasil ditambahkan!"), "success");
+    p.showToast(p.initial ? "Mutasi tabungan diperbarui!" : (tipe === "setoran" ? "Setoran tabungan berhasil ditambahkan!" : "Penarikan tabungan berhasil dicatat & menambah Sisa Saldo!"), "success");
     p.onClose();
   };
 
@@ -2474,6 +2474,14 @@ function TagihanMendatangWidget(p) {
   );
 }
 
+// -- Helper Penarikan Tabungan (kecualikan transfer antar rekening) -----------
+function isRealWithdrawal(s) {
+  if (!s || s.tipe !== "penarikan") return false;
+  if (s.id && String(s.id).indexOf("trf_out_") === 0) return false;
+  if (s.catatan && String(s.catatan).indexOf("Transfer ke ") === 0) return false;
+  return true;
+}
+
 // -- Dashboard View (Ringkasan) ------------------------------------------------
 // -- Dashboard View (Ringkasan - Fintech Wise/Revolut Layout) -----------------
 function DashboardView(p) {
@@ -2491,9 +2499,16 @@ function DashboardView(p) {
     ? p.expenses.filter(function (e) { return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === curPeriod.cycleKey; })
     : p.expenses;
 
+  var activeWithdrawals = isCycle
+    ? (p.savings || []).filter(function (s) {
+        return isRealWithdrawal(s) && getFinancialPeriod(s.tanggal || s.date, paydayDate).cycleKey === curPeriod.cycleKey;
+      })
+    : (p.savings || []).filter(function (s) { return isRealWithdrawal(s); });
+
   var tInc = activeIncome.reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
   var tExp = activeExpenses.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
-  var saldo = tInc - tExp;
+  var tPenarikan = activeWithdrawals.reduce(function (s, w) { return s + (w.nominal || 0); }, 0);
+  var saldo = tInc - tExp + tPenarikan;
   var pct = tInc > 0 ? Math.min(100, Math.round((tExp / tInc) * 100)) : tExp > 0 ? 100 : 0;
 
   var totalSetoran = p.savings.filter(function (s) { return s.tipe === "setoran"; }).reduce(function (a, s) { return a + s.nominal; }, 0);
@@ -2590,8 +2605,13 @@ function DashboardView(p) {
       React.createElement("div", { style: { fontSize: 13, color: "#787774", marginBottom: 4 } }, "Sisa saldo bersih"),
       React.createElement(
         "div",
-        { style: { fontSize: 32, fontWeight: 700, color: "#37352F", letterSpacing: "-0.02em", marginBottom: 12 } },
+        { style: { fontSize: 32, fontWeight: 700, color: "#37352F", letterSpacing: "-0.02em", marginBottom: tPenarikan > 0 ? 4 : 12 } },
         (saldo < 0 ? "-" : "") + fmt(Math.abs(saldo))
+      ),
+      tPenarikan > 0 && React.createElement(
+        "div",
+        { style: { fontSize: 12, color: "#1C3829", marginBottom: 12 } },
+        "Termasuk penarikan tabungan +" + fmt(tPenarikan)
       ),
       React.createElement(
         "div",
