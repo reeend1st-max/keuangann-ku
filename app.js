@@ -2340,7 +2340,7 @@ function TagihanMendatangWidget(p) {
 
   return React.createElement(
     "div",
-    { style: { marginTop: 28, marginBottom: 24 } },
+    { className: "lg-section-card", style: { marginTop: 20, marginBottom: 20 } },
     React.createElement(
       "div",
       { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 10 } },
@@ -2562,77 +2562,81 @@ function DashboardView(p) {
             )
           )
         )
-      ),
-      // Property: Pemasukan
-      React.createElement(
-        "div",
-        { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Pemasukan"),
-        React.createElement(
-          "div",
-          { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-green" }, "+" + fmt(tInc))
-        )
-      ),
-      // Property: Pengeluaran
-      React.createElement(
-        "div",
-        { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Pengeluaran"),
-        React.createElement(
-          "div",
-          { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-red" }, "-" + fmt(tExp) + " (" + pct + "%)")
-        )
-      ),
-      // Property: Tabungan
-      React.createElement(
-        "div",
-        { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Tabungan"),
-        React.createElement(
-          "div",
-          { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-blue" }, fmt(saldoTab))
-        )
       )
     ),
 
-    // 3. Notion Callout Box (Sisa Saldo Bersih + Light Action Buttons)
+    // 2B. Three Light Grey Gradient Metric Cards (Layer 2)
     React.createElement(
       "div",
-      { className: "notion-callout" },
-      React.createElement("div", { style: { fontSize: 13, color: "#787774", marginBottom: 4 } }, "Sisa saldo bersih"),
+      { className: "lg-metric-grid" },
       React.createElement(
         "div",
-        { style: { fontSize: 32, fontWeight: 700, color: "#37352F", letterSpacing: "-0.02em", marginBottom: tPenarikan > 0 ? 4 : 12 } },
-        (saldo < 0 ? "-" : "") + fmt(Math.abs(saldo))
-      ),
-      tPenarikan > 0 && React.createElement(
-        "div",
-        { style: { fontSize: 12, color: "#1C3829", marginBottom: 12 } },
-        "Termasuk penarikan tabungan +" + fmt(tPenarikan)
+        { className: "lg-metric-card" },
+        React.createElement("div", { style: { fontSize: 12, fontWeight: 500, color: "#6B7280", marginBottom: 6 } }, "Pemasukan"),
+        React.createElement("div", { style: { fontSize: 22, fontWeight: 700, color: "#255840", letterSpacing: "-0.02em" } }, "+" + fmt(tInc))
       ),
       React.createElement(
         "div",
-        { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+        { className: "lg-metric-card" },
         React.createElement(
-          "button",
-          { className: "notion-action-btn", onClick: p.onAddExpense },
-          " + Catat Keluar"
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 } },
+          React.createElement("span", { style: { fontSize: 12, fontWeight: 500, color: "#6B7280" } }, "Pengeluaran"),
+          React.createElement("span", { style: { fontSize: 11, fontWeight: 600, color: "#374151", background: "linear-gradient(135deg, #EFF1F5, #D9DFE8)", border: "1px solid #CFD6E1", borderRadius: 6, padding: "1px 7px" } }, pct + "%")
+        ),
+        React.createElement("div", { style: { fontSize: 22, fontWeight: 700, color: "#863434", letterSpacing: "-0.02em" } }, "-" + fmt(tExp))
+      ),
+      React.createElement(
+        "div",
+        { className: "lg-metric-card" },
+        React.createElement("div", { style: { fontSize: 12, fontWeight: 500, color: "#6B7280", marginBottom: 6 } }, "Tabungan"),
+        React.createElement("div", { style: { fontSize: 22, fontWeight: 700, color: "#1F2937", letterSpacing: "-0.02em" } }, fmt(saldoTab))
+      )
+    ),
+
+    // 3. Light Grey Platinum Hero Card (Sisa Saldo Bersih + Action Buttons)
+    React.createElement(
+      "div",
+      { className: "lg-hero-card" },
+      React.createElement("div", { style: { fontSize: 13, fontWeight: 500, color: "#4B5563", marginBottom: 4 } }, "Sisa saldo bersih"),
+      React.createElement(
+        "div",
+        { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 } },
+        React.createElement(
+          "div",
+          null,
+          React.createElement(
+            "div",
+            { style: { fontSize: 32, fontWeight: 800, color: "#111827", letterSpacing: "-0.02em" } },
+            (saldo < 0 ? "-" : "") + fmt(Math.abs(saldo))
+          ),
+          tPenarikan > 0 && React.createElement(
+            "div",
+            { style: { fontSize: 12, color: "#255840", fontWeight: 500, marginTop: 4 } },
+            "Termasuk penarikan tabungan +" + fmt(tPenarikan)
+          )
         ),
         React.createElement(
-          "button",
-          { className: "notion-action-btn", onClick: p.onAddIncome },
-          " + Masuk"
-        ),
-        React.createElement(
-          "button",
-          {
-            className: "notion-action-btn",
-            onClick: function () { if (p.onAddSaving) p.onAddSaving("setoran"); }
-          },
-          "  Nabung"
+          "div",
+          { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+          React.createElement(
+            "button",
+            { className: "lg-hero-btn", onClick: p.onAddExpense },
+            "+ Catat Keluar"
+          ),
+          React.createElement(
+            "button",
+            { className: "lg-hero-btn", onClick: p.onAddIncome },
+            "+ Masuk"
+          ),
+          React.createElement(
+            "button",
+            {
+              className: "lg-hero-btn",
+              onClick: function () { if (p.onAddSaving) p.onAddSaving("setoran"); }
+            },
+            "Nabung"
+          )
         )
       )
     ),
@@ -2640,13 +2644,14 @@ function DashboardView(p) {
     // 4. Tagihan Mendatang Widget (Database Table)
     React.createElement(TagihanMendatangWidget, {
       onSaveExpense: p.onSaveExpense,
-      showToast: p.showToast
+      showToast: p.showToast,
+      onNavigate: p.onNavigate
     }),
 
     // 5. Aktivitas Transaksi Terkini (Database Table)
     React.createElement(
       "div",
-      { style: { marginTop: 28, marginBottom: 24 } },
+      { className: "lg-section-card", style: { marginTop: 20, marginBottom: 24 } },
       React.createElement(
         "div",
         { className: "notion-h2", style: { marginBottom: 10 } },
@@ -5009,8 +5014,8 @@ function NotionSidebar(p) {
       style: {
         width: 240,
         height: "100%",
-        background: "#F7F7F5",
-        borderRight: "1px solid #EDECE9",
+        background: "linear-gradient(175deg, #FFFFFF 0%, #F1F3F7 55%, #E3E7EF 100%)",
+        borderRight: "1px solid #D5DCE6",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
@@ -5081,17 +5086,17 @@ function NotionSidebar(p) {
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
-                padding: "6px 10px",
-                borderRadius: 4,
-                border: "none",
-                background: active ? (window.darkMode ? "#2E2E2E" : "#EBEBEA") : "transparent",
-                color: active ? "#37352F" : "#787774",
+                padding: "7px 10px",
+                borderRadius: 8,
+                border: active ? (p.isDark ? "1px solid #383838" : "1px solid #BEC6D3") : "1px solid transparent",
+                background: active ? (p.isDark ? "#2E2E2E" : "linear-gradient(90deg, #CFD6E1 0%, #E7EBF2 100%)") : "transparent",
+                color: active ? (p.isDark ? "#FFFFFF" : "#111827") : (p.isDark ? "#A3A3A3" : "#4B5563"),
                 fontSize: 14,
                 fontWeight: active ? 600 : 400,
                 cursor: "pointer",
                 textAlign: "left",
                 width: "100%",
-                transition: "background .12s ease"
+                transition: "all .15s ease"
               }
             },
             React.createElement("span", { style: { flex: 1, padding: "2px 0" } }, item.label)
@@ -5103,7 +5108,7 @@ function NotionSidebar(p) {
     // Bottom: Settings & Profile
     React.createElement(
       "div",
-      { style: { borderTop: "1px solid #EDECE9", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6, background: "#F7F7F5" } },
+      { style: { borderTop: "1px solid #D5DCE6", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6, background: "transparent" } },
       // Controls Panel (Clean Notion Setting Rows)
       React.createElement(
         "div",
