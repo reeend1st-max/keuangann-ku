@@ -440,6 +440,7 @@ function Toast(p) {
   return React.createElement(
     "div",
     {
+      className: "anim-toast-in",
       style: {
         position: "fixed", bottom: 24, right: 24, background: bg, color: "#fff",
         padding: "10px 18px", borderRadius: 10, fontWeight: 700, fontSize: 13,
@@ -831,10 +832,10 @@ function Modal(p) {
   if (!p.open) return null;
   return React.createElement(
     "div",
-    { style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9000, padding: 16 } },
+    { className: "anim-modal-backdrop", style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9000, padding: 16 } },
     React.createElement(
       "div",
-      { style: { background: T.card, border: "1px solid " + T.border, borderRadius: 8, width: p.width || 440, maxWidth: "100%", padding: 24, boxShadow: "0 25px 50px -12px rgba(0,0,0,0.5)" } },
+      { className: "anim-modal-card", style: { background: T.card, border: "1px solid " + T.border, borderRadius: 8, width: p.width || 440, maxWidth: "100%", padding: 24, boxShadow: "0 25px 50px -12px rgba(0,0,0,0.5)" } },
       React.createElement(
         "div",
         { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid " + T.border } },
@@ -1784,7 +1785,7 @@ function TabunganView(p) {
             React.createElement(
               "div",
               { style: { width: "100%", height: 6, background: "#EDECE9", borderRadius: 3, overflow: "hidden" } },
-              React.createElement("div", { style: { height: "100%", width: pct + "%", background: "#2383E2", borderRadius: 3 } })
+              React.createElement("div", { className: "anim-progress-fill", style: { height: "100%", width: pct + "%", background: "#2383E2", borderRadius: 3 } })
             )
           );
         })
@@ -3039,6 +3040,7 @@ function PengeluaranView(p) {
         }
       },
       React.createElement("div", {
+        className: "anim-progress-fill",
         style: {
           height: "100%",
           width: Math.min(100, expPct) + "%",
@@ -4801,6 +4803,7 @@ function CicilanView(p) {
                     "div",
                     { style: { width: "100%", height: 6, background: "#EDECE9", borderRadius: 3, overflow: "hidden" } },
                     React.createElement("div", {
+                      className: "anim-progress-fill",
                       style: {
                         width: pct + "%",
                         height: "100%",
