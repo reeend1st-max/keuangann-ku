@@ -1041,3 +1041,168 @@ body.dark-mode {
 .dark-mode .lg-section-card .notion-table-container {
   background: #202020 !important;
 }
+
+/* ==========================================================================
+   Lightweight GPU-Accelerated CSS Animations (transform + opacity only)
+   ========================================================================== */
+@keyframes animFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes animHeroSheen {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes animModalBackdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes animModalPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes animToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes animProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* 1. Staggered Page & Card Entrance */
+.notion-page-canvas > * {
+  animation: animFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.notion-page-canvas > *:nth-child(1) { animation-delay: 0ms; }
+.notion-page-canvas > *:nth-child(2) { animation-delay: 35ms; }
+.notion-page-canvas > *:nth-child(3) { animation-delay: 70ms; }
+.notion-page-canvas > *:nth-child(4) { animation-delay: 105ms; }
+.notion-page-canvas > *:nth-child(5) { animation-delay: 140ms; }
+.notion-page-canvas > *:nth-child(6) { animation-delay: 175ms; }
+
+.lg-metric-card {
+  animation: animFadeUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lg-metric-card:nth-child(1) { animation-delay: 30ms; }
+.lg-metric-card:nth-child(2) { animation-delay: 75ms; }
+.lg-metric-card:nth-child(3) { animation-delay: 120ms; }
+
+.notion-gallery-card,
+.notion-cicilan-card {
+  animation: animFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 2. Soft Metallic Sheen on Platinum Hero Card (once on load + on hover) */
+.lg-hero-card {
+  position: relative;
+  overflow: hidden;
+}
+.lg-hero-card > * {
+  position: relative;
+  z-index: 1;
+}
+.lg-hero-card::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  left: 0;
+  width: 42%;
+  height: 120%;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%);
+  pointer-events: none;
+  z-index: 0;
+  transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  animation: animHeroSheen 1s cubic-bezier(0.22, 1, 0.36, 1) 0.16s 1 forwards;
+}
+.lg-hero-card:hover::after {
+  animation: none;
+  transform: translate3d(240%, 0, 0) skewX(-18deg);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dark-mode .lg-hero-card::after {
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.1) 50%, transparent 80%);
+}
+
+/* 3. Micro-interactions (buttons, sidebar nav, table rows) */
+.lg-hero-btn:active,
+.notion-primary-btn:active,
+.notion-action-btn:active,
+.notion-tab-btn:active,
+.notion-link-btn:active {
+  transform: scale(0.97) !important;
+}
+.notion-primary-btn {
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+.notion-primary-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(35, 131, 226, 0.22);
+}
+.notion-sidebar-root nav button:hover {
+  transform: translateX(2px);
+}
+.notion-table tbody tr {
+  transition: background 0.14s ease;
+}
+
+/* 4. Modal & Toast Pop-in */
+.anim-modal-backdrop {
+  animation: animModalBackdrop 0.18s ease-out both;
+}
+.anim-modal-card {
+  animation: animModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-toast-in {
+  animation: animToastIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 5. Progress Bar GPU Fill */
+.anim-progress-fill {
+  transform-origin: left center;
+  animation: animProgressFill 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+/* Accessibility: Respect OS reduced motion setting */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
