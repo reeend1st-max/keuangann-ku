@@ -183,10 +183,45 @@
     _setMemoMap: function (dict) {
       try { localStorage.setItem("kq_memo_dict", JSON.stringify(dict || {})); } catch (e) {}
     },
+    _getSavingLocMap: function () {
+      try {
+        var str = localStorage.getItem("kq_saving_lokasi_map");
+        return str ? JSON.parse(str) : {};
+      } catch (e) { return {}; }
+    },
+    _setSavingLocMap: function (dict) {
+      try { localStorage.setItem("kq_saving_lokasi_map", JSON.stringify(dict || {})); } catch (e) {}
+    },
+    _extractLocStr: function (entry) {
+      if (!entry) return "";
+      if (typeof entry === "string") return entry;
+      return entry.loc || "";
+    },
+    _extractLocTs: function (entry) {
+      if (!entry || typeof entry === "string") return 0;
+      return Number(entry.ts) || 0;
+    },
+    _mergeLocMaps: function (metaMap, localMap) {
+      var merged = {};
+      var self = this;
+      var mObj = (metaMap && typeof metaMap === "object") ? metaMap : {};
+      var lObj = (localMap && typeof localMap === "object") ? localMap : {};
+      var keys = Object.keys(mObj).concat(Object.keys(lObj));
+      keys.forEach(function (k) {
+        if (merged[k]) return;
+        var me = mObj[k], le = lObj[k];
+        if (me && !le) { merged[k] = me; return; }
+        if (le && !me) { merged[k] = le; return; }
+        merged[k] = self._extractLocTs(le) >= self._extractLocTs(me) ? le : me;
+      });
+      return merged;
+    },
 
     // ── Bootstrap: load everything for the logged-in user ────────
     fetchAll: async function () {
       var isGuest = !!localStorage.getItem("keuanganku_guest_user");
+      var localLocMap = this._getSavingLocMap();
+      var self = this;
       if (isGuest) {
         var memoMap = this._getMemoMap();
         var rawExp = this._getLocal("expenses");
@@ -195,11 +230,15 @@
           e.memo_detail = m;
           return e;
         });
+        var savingsListGuest = (this._getLocal("savings") || []).map(function (s) {
+          var loc = self._extractLocStr(localLocMap[s.id]) || s.lokasi || "KROM";
+          return Object.assign({}, s, { lokasi: loc });
+        });
         return {
           months: this._getLocal("months"),
           expenses: expensesList,
           income: this._getLocal("income"),
-          savings: this._getLocal("savings"),
+          savings: savingsListGuest,
         };
       }
       try {
@@ -211,9 +250,10 @@
           sb.from("expenses").select("*").order("tanggal", { ascending: false }),
           sb.from("income").select("*").order("tanggal", { ascending: false }),
           sb.from("savings").select("*").order("tanggal", { ascending: false }),
+          sb.auth.getUser(),
         ]);
 
-        var mRes = results[0], eRes = results[1], iRes = results[2], sRes = results[3];
+        var mRes = results[0], eRes = results[1], iRes = results[2], sRes = results[3], uRes = results[4];
         if (mRes.error || eRes.error || iRes.error || sRes.error) throw new Error("Supabase error");
 
         var memoMap = this._getMemoMap();
@@ -223,11 +263,26 @@
           return e;
         });
 
+        var cloudUser = uRes && uRes.data && uRes.data.user;
+        var metaLocMap = (cloudUser && cloudUser.user_metadata && cloudUser.user_metadata.saving_lokasi_map) || {};
+        var mergedLocMap = this._mergeLocMaps(metaLocMap, localLocMap);
+        this._setSavingLocMap(mergedLocMap);
+
+        var savingsList = coerceNominal(sRes.data).map(function (s) {
+          var mappedLoc = self._extractLocStr(mergedLocMap[s.id]);
+          if (mappedLoc) {
+            s.lokasi = mappedLoc;
+          } else if (!s.lokasi) {
+            s.lokasi = "KROM";
+          }
+          return s;
+        });
+
         return {
           months: (mRes.data || []).map(function (x) { return { key: x.id, year: x.year, month: x.month, label: x.label }; }),
           expenses: expensesList,
           income: coerceNominal(iRes.data),
-          savings: coerceNominal(sRes.data),
+          savings: savingsList,
         };
       } catch (e) {
         var memoMap = this._getMemoMap();
@@ -237,11 +292,15 @@
           e.memo_detail = m;
           return e;
         });
+        var fallbackSavings = (this._getLocal("savings") || []).map(function (s) {
+          var loc = self._extractLocStr(localLocMap[s.id]) || s.lokasi || "KROM";
+          return Object.assign({}, s, { lokasi: loc });
+        });
         return {
           months: this._getLocal("months"),
           expenses: expensesList,
           income: this._getLocal("income"),
-          savings: this._getLocal("savings"),
+          savings: fallbackSavings,
         };
       }
     },
@@ -373,13 +432,19 @@
 
     // ── Savings (Tabungan) ───────────────────────────────────────────────
     saveSaving: async function (item) {
+      var targetLoc = item.lokasi || "KROM";
+      var locMap = this._getSavingLocMap();
+      locMap[item.id] = { loc: targetLoc, ts: Date.now() };
+      this._setSavingLocMap(locMap);
+
       var isGuest = !!localStorage.getItem("keuanganku_guest_user");
       if (isGuest) {
         var list = this._getLocal("savings");
-        var idx = list.findIndex(function (x) { return x.id === item.id; });
-        if (idx >= 0) list[idx] = item; else list.unshift(item);
+        var itemCopy = Object.assign({}, item, { lokasi: targetLoc });
+        var idx = list.findIndex(function (x) { return x.id === itemCopy.id; });
+        if (idx >= 0) list[idx] = itemCopy; else list.unshift(itemCopy);
         this._setLocal("savings", list);
-        return item;
+        return itemCopy;
       }
       try {
         var uid = await currentUserId();
@@ -387,7 +452,7 @@
           id: item.id,
           user_id: uid,
           tipe: item.tipe,
-          lokasi: item.lokasi || "KROM",
+          lokasi: targetLoc,
           tanggal: item.tanggal,
           nominal: item.nominal,
           catatan: item.catatan || "",
@@ -399,18 +464,32 @@
         }
         if (res.error) throw new Error(mapError(res.error));
         res.data.nominal = Number(res.data.nominal);
-        if (item.lokasi) res.data.lokasi = item.lokasi;
+        res.data.lokasi = targetLoc;
+
+        // Sinkronkan lokasi rekening ke user_metadata agar permanen di semua perangkat & saat refresh
+        try {
+          await sb.auth.updateUser({ data: { saving_lokasi_map: locMap } });
+        } catch (metaErr) {
+          console.warn("Sync saving_lokasi_map cloud:", metaErr);
+        }
+
         return res.data;
       } catch (e) {
         var list = this._getLocal("savings");
-        var idx = list.findIndex(function (x) { return x.id === item.id; });
-        if (idx >= 0) list[idx] = item; else list.unshift(item);
+        var fallbackItem = Object.assign({}, item, { lokasi: targetLoc });
+        var idx = list.findIndex(function (x) { return x.id === fallbackItem.id; });
+        if (idx >= 0) list[idx] = fallbackItem; else list.unshift(fallbackItem);
         this._setLocal("savings", list);
-        return item;
+        return fallbackItem;
       }
     },
 
     deleteSaving: async function (id) {
+      var locMap = this._getSavingLocMap();
+      if (locMap[id]) {
+        delete locMap[id];
+        this._setSavingLocMap(locMap);
+      }
       var isGuest = !!localStorage.getItem("keuanganku_guest_user");
       if (isGuest) {
         var list = this._getLocal("savings").filter(function (x) { return x.id !== id; });
@@ -420,6 +499,9 @@
       try {
         var res = await sb.from("savings").delete().eq("id", id);
         if (res.error) throw new Error(mapError(res.error));
+        try {
+          await sb.auth.updateUser({ data: { saving_lokasi_map: locMap } });
+        } catch (metaErr) {}
       } catch (e) {
         var list = this._getLocal("savings").filter(function (x) { return x.id !== id; });
         this._setLocal("savings", list);
