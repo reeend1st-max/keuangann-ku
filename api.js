@@ -17,7 +17,7 @@
   var cfg = getConfig();
 
   var sb = window.supabase.createClient(cfg.url, cfg.anonKey, {
-    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
   });
 
   function mkKey(y, m) {
@@ -154,6 +154,45 @@
     logout: async function () {
       localStorage.removeItem("keuanganku_guest_user");
       try { await sb.auth.signOut(); } catch (e) {}
+    },
+
+    resetPasswordEmail: async function (email) {
+      var cleanEmail = (email || "").trim().toLowerCase();
+      if (!cleanEmail || cleanEmail.indexOf("@") < 0) {
+        throw new Error("Masukkan alamat email asli yang terdaftar (contoh: nama@gmail.com).");
+      }
+      var redirectTo = (typeof window !== "undefined" && window.location)
+        ? (window.location.origin + window.location.pathname)
+        : undefined;
+      var opts = redirectTo ? { redirectTo: redirectTo } : undefined;
+      var res = await sb.auth.resetPasswordForEmail(cleanEmail, opts);
+      if (res.error) throw new Error(mapError(res.error));
+      return { ok: true };
+    },
+
+    updatePassword: async function (newPassword) {
+      var pw = String(newPassword || "");
+      if (pw.length < 6) {
+        throw new Error("Password baru minimal 6 karakter.");
+      }
+      var guestStr = localStorage.getItem("keuanganku_guest_user");
+      if (guestStr) {
+        throw new Error("Mode Tamu tidak menggunakan password.");
+      }
+      var res = await sb.auth.updateUser({ password: pw });
+      if (res.error) throw new Error(mapError(res.error));
+      return { ok: true, user: res.data && res.data.user ? res.data.user : null };
+    },
+
+    onAuthStateChange: function (cb) {
+      try {
+        var res = sb.auth.onAuthStateChange(function (event, session) {
+          if (typeof cb === "function") cb(event, session);
+        });
+        return res && res.data && res.data.subscription ? res.data.subscription : null;
+      } catch (e) {
+        return null;
+      }
     },
 
     getSession: async function () {
