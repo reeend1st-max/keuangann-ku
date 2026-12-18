@@ -1170,6 +1170,226 @@ body.dark-mode {
   box-shadow: none !important;
 }
 
+/* Soft Neo-Brutalism Charts */
+.nb-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+  margin-top: 8px;
+}
+@media (max-width: 880px) {
+  .nb-charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.nb-chart-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 12px;
+  height: 170px;
+  padding: 16px 10px 8px;
+  border-bottom: 2px solid #27272A;
+  background-image: repeating-linear-gradient(
+    to top,
+    transparent,
+    transparent 33px,
+    rgba(39, 39, 42, 0.08) 33px,
+    rgba(39, 39, 42, 0.08) 34px
+  );
+  border-radius: 8px 8px 0 0;
+}
+.nb-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+.nb-bar-val {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.nb-bar-rect {
+  border: 2px solid #27272A;
+  border-radius: 6px 6px 0 0;
+  box-shadow: 2.5px 2.5px 0px #27272A;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.nb-bar-rect:hover {
+  transform: translateY(-2px);
+  filter: brightness(0.98);
+}
+.nb-bar-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #52525B;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.nb-daily-stage {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 158px;
+  padding: 14px 6px 6px;
+  border-bottom: 2px solid #27272A;
+  background-image: repeating-linear-gradient(
+    to top,
+    transparent,
+    transparent 31px,
+    rgba(39, 39, 42, 0.07) 31px,
+    rgba(39, 39, 42, 0.07) 32px
+  );
+}
+.nb-daily-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  cursor: default;
+}
+.nb-daily-bar {
+  width: 100%;
+  max-width: 14px;
+  border-radius: 4px 4px 0 0;
+  background: #E6E1D6;
+  border: 1px solid #A1A1AA;
+  transition: transform 0.12s ease;
+}
+.nb-daily-bar.has-val {
+  background: #F4D4D4;
+  border: 1.5px solid #27272A;
+  box-shadow: 1.5px 1.5px 0px #27272A;
+}
+.nb-daily-bar.is-today {
+  background: #F5E1A4;
+  border: 1.5px solid #27272A;
+  box-shadow: 1.5px 1.5px 0px #27272A;
+}
+.nb-daily-col:hover .nb-daily-bar.has-val,
+.nb-daily-col:hover .nb-daily-bar.is-today {
+  transform: translateY(-2px);
+}
+.nb-daily-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: #71717A;
+  height: 14px;
+  line-height: 14px;
+}
+.nb-daily-lbl.is-today {
+  color: #18181B;
+  background: #F5E1A4;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid #27272A;
+}
+
+.nb-annual-stage {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 184px;
+  padding: 16px 8px 8px;
+  border-bottom: 2px solid #27272A;
+  overflow-x: auto;
+  background-image: repeating-linear-gradient(
+    to top,
+    transparent,
+    transparent 35px,
+    rgba(39, 39, 42, 0.08) 35px,
+    rgba(39, 39, 42, 0.08) 36px
+  );
+}
+.nb-annual-col {
+  flex: 1;
+  min-width: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.nb-annual-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 144px;
+}
+.nb-annual-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #52525B;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.nb-annual-lbl.is-cur {
+  background: #F5E1A4;
+  color: #18181B;
+  border: 1.5px solid #27272A;
+}
+
+@keyframes animBarRise {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+.anim-bar-rise {
+  transform-origin: bottom center;
+  animation: animBarRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.dark-mode .nb-chart-stage,
+.dark-mode .nb-daily-stage,
+.dark-mode .nb-annual-stage {
+  border-bottom-color: #52525B !important;
+  background-image: repeating-linear-gradient(
+    to top,
+    transparent,
+    transparent 33px,
+    rgba(255, 255, 255, 0.07) 33px,
+    rgba(255, 255, 255, 0.07) 34px
+  ) !important;
+}
+.dark-mode .nb-bar-rect {
+  border-color: #52525B !important;
+  box-shadow: 2px 2px 0px #09090B !important;
+}
+.dark-mode .nb-bar-lbl,
+.dark-mode .nb-annual-lbl {
+  color: #A1A1AA !important;
+}
+.dark-mode .nb-annual-lbl.is-cur {
+  background: #4A3E20 !important;
+  color: #FDE68A !important;
+  border-color: #715E2E !important;
+}
+.dark-mode .nb-daily-bar {
+  background: #2E2E35 !important;
+  border-color: #3F3F46 !important;
+}
+.dark-mode .nb-daily-bar.has-val {
+  background: #7F4447 !important;
+  border-color: #52525B !important;
+}
+.dark-mode .nb-daily-bar.is-today {
+  background: #715E2E !important;
+  border-color: #FDE68A !important;
+}
+
 /* Legacy LG Dashboard Components */
 .lg-metric-grid {
   display: grid;
