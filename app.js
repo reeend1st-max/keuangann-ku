@@ -4252,14 +4252,16 @@ function AnalisisTahunanView(p) {
 }
 function KalenderPengeluaranView(p) {
   var now = new Date();
+  var initialTodayKey = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
   var _sy = useState(now.getFullYear()), selYear = _sy[0], setSelYear = _sy[1];
   var _sm = useState(now.getMonth() + 1), selMonth = _sm[0], setSelMonth = _sm[1];
-  var _sd = useState(null), selDateStr = _sd[0], setSelDateStr = _sd[1];
+  var _sd = useState(initialTodayKey), selDateStr = _sd[0], setSelDateStr = _sd[1];
 
   var monthsList = [
     "Januari", "Februari", "Maret", "April", "Mei", "Juni",
     "Juli", "Agustus", "September", "Oktober", "November", "Desember"
   ];
+  var daysHeader = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
   function toKey(y, m, d) {
     return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
@@ -4302,6 +4304,7 @@ function KalenderPengeluaranView(p) {
   var dailyIncomes = {};
   var dailyBills = {};
   var monthTotalExpense = 0;
+  var monthTotalIncome = 0;
 
   (p.expenses || []).forEach(function (e) {
     var pDate = parseDateToParts(e.tanggal || e.date);
@@ -4319,11 +4322,13 @@ function KalenderPengeluaranView(p) {
       var k = toKey(pDate.y, pDate.m, pDate.d);
       if (!dailyIncomes[k]) dailyIncomes[k] = [];
       dailyIncomes[k].push(i);
+      monthTotalIncome += (i.nominal || 0);
     }
   });
 
   var bills = getBills();
   bills.forEach(function (b) {
+    if (b.status === "paid") return;
     var pDate = parseDateToParts(b.tanggal);
     if (pDate && pDate.y === selYear && pDate.m === selMonth) {
       var k = toKey(pDate.y, pDate.m, pDate.d);
@@ -4332,291 +4337,280 @@ function KalenderPengeluaranView(p) {
     }
   });
 
-  var totalDaysInMonth = new Date(selYear, selMonth, 0).getDate();
-  var daysHeader = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
-  var firstDayIndex = new Date(selYear, selMonth - 1, 1).getDay();
+  var insts = getInstallments();
+  insts.forEach(function (x) {
+    if (x.status === "lunas" || (x.cicilan_berjalan || 0) >= (x.tenor_bulan || 0)) return;
+    var dueStr = getInstallmentDueDate(x);
+    var pDate = parseDateToParts(dueStr);
+    if (pDate && pDate.y === selYear && pDate.m === selMonth) {
+      var k = toKey(pDate.y, pDate.m, pDate.d);
+      var nextBln = (x.cicilan_berjalan || 0) + 1;
+      var nom = x.nominal_per_bulan || 0;
+      if (x.jadwal_per_bulan && Array.isArray(x.jadwal_per_bulan)) {
+        var found = x.jadwal_per_bulan.find(function (j) { return j.bulan === nextBln; });
+        if (found && found.nominal) nom = found.nominal;
+      }
+      if (!dailyBills[k]) dailyBills[k] = [];
+      dailyBills[k].push({ id: "inst_cal_" + x.id, nama: x.nama + " (" + x.penyedia + ")", nominal: nom, is_installment: true });
+    }
+  });
 
-  var prevMonth = function () {
-    if (selMonth === 1) { setSelMonth(12); setSelYear(selYear - 1); }
-    else { setSelMonth(selMonth - 1); }
-    setSelDateStr(null);
-  };
-  var nextMonth = function () {
-    if (selMonth === 12) { setSelMonth(1); setSelYear(selYear + 1); }
-    else { setSelMonth(selMonth + 1); }
-    setSelDateStr(null);
-  };
-  var goToday = function () {
+  var totalDaysInMonth = new Date(selYear, selMonth, 0).getDate();
+  var firstDayIndex = new Date(selYear, selMonth - 1, 1).getDay();
+  var totalCells = Math.ceil((firstDayIndex + totalDaysInMonth) / 7) * 7;
+
+  function prevMonth() {
+    var ny = selMonth === 1 ? selYear - 1 : selYear;
+    var nm = selMonth === 1 ? 12 : selMonth - 1;
+    setSelYear(ny);
+    setSelMonth(nm);
+    setSelDateStr(toKey(ny, nm, 1));
+  }
+  function nextMonth() {
+    var ny = selMonth === 12 ? selYear + 1 : selYear;
+    var nm = selMonth === 12 ? 1 : selMonth + 1;
+    setSelYear(ny);
+    setSelMonth(nm);
+    setSelDateStr(toKey(ny, nm, 1));
+  }
+  function goToday() {
     var t = new Date();
     setSelYear(t.getFullYear());
     setSelMonth(t.getMonth() + 1);
     setSelDateStr(toKey(t.getFullYear(), t.getMonth() + 1, t.getDate()));
-  };
+  }
 
   var todayKey = toKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
-
-  // Build grid calendar matrix (weeks x 7)
-  var totalCells = firstDayIndex + totalDaysInMonth;
-  var totalRows = Math.ceil(totalCells / 7);
+  var monthNet = monthTotalIncome - monthTotalExpense;
 
   var selectedDateExpenses = selDateStr ? (dailyExpenses[selDateStr] || []) : [];
   var selectedDateIncomes = selDateStr ? (dailyIncomes[selDateStr] || []) : [];
   var selectedDateBills = selDateStr ? (dailyBills[selDateStr] || []) : [];
 
+  var selDayExpTotal = selectedDateExpenses.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
+  var selDayIncTotal = selectedDateIncomes.reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
+
+  function formatReadableKey(k) {
+    if (!k) return "Pilih Tanggal";
+    var ps = k.split("-");
+    if (ps.length !== 3) return k;
+    var yy = parseInt(ps[0], 10), mm = parseInt(ps[1], 10), dd = parseInt(ps[2], 10);
+    var dt = new Date(yy, mm - 1, dd);
+    var dayName = daysHeader[dt.getDay()] || "";
+    var mShort = (monthsList[mm - 1] || "").slice(0, 3);
+    return dayName + ", " + dd + " " + mShort + " " + yy;
+  }
+
   return React.createElement(
     "div",
     { className: "notion-page-canvas" },
-    // 1. Page Icon & Title
-    // Page Icon removed
-    React.createElement("h1", { className: "notion-h1" }, "Kalender"),
-
-    // 2. Notion Properties Block
+    // 1. Header & Monthly Totals
     React.createElement(
       "div",
-      { className: "notion-props-grid" },
+      { className: "nb-dash-header" },
       React.createElement(
         "div",
-        { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Periode"),
+        null,
+        React.createElement("h1", { className: "notion-h1" }, "Kalender."),
         React.createElement(
           "div",
-          { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-gray" }, monthsList[selMonth - 1] + " " + selYear)
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 } },
+          React.createElement("span", { className: "nb-cycle-badge" }, monthsList[selMonth - 1] + " " + selYear),
+          React.createElement("span", { className: "notion-tag notion-tag-green" }, "Masuk: +" + fmt(monthTotalIncome)),
+          React.createElement("span", { className: "notion-tag notion-tag-red" }, "Keluar: -" + fmt(monthTotalExpense)),
+          React.createElement("span", { className: "notion-tag " + (monthNet >= 0 ? "notion-tag-blue" : "notion-tag-yellow") }, "Selisih: " + (monthNet >= 0 ? "+" : "-") + fmt(Math.abs(monthNet)))
         )
       ),
+      // Navigation Controls
       React.createElement(
         "div",
-        { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Total belanja"),
-        React.createElement(
-          "div",
-          { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-red" }, "-" + fmt(monthTotalExpense))
-        )
+        { className: "nb-cal-nav" },
+        React.createElement("button", { className: "nb-btn nb-btn-rose", style: { padding: "6px 12px" }, onClick: prevMonth, title: "Bulan sebelumnya" }, "\u2190"),
+        React.createElement("button", { className: "nb-btn nb-btn-butter", style: { padding: "6px 14px" }, onClick: goToday }, "Hari Ini"),
+        React.createElement("button", { className: "nb-btn nb-btn-rose", style: { padding: "6px 12px" }, onClick: nextMonth, title: "Bulan berikutnya" }, "\u2192")
       )
     ),
 
-    // 3. Calendar Controller Header
+    // 2. Side-by-Side Calendar Grid & Activity Detail Panel
     React.createElement(
       "div",
-      { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, marginTop: 12 } },
+      { className: "nb-cal-layout" },
+      // Left: Calendar Card
       React.createElement(
         "div",
-        { style: { fontSize: 16, fontWeight: 700, color: "#37352F" } },
-        monthsList[selMonth - 1] + " " + selYear
-      ),
-      React.createElement(
-        "div",
-        { style: { display: "flex", gap: 6 } },
+        { className: "nb-folder-card nb-cal-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-mist" }),
+        // Top Bar inside Calendar Card
         React.createElement(
-          "button",
-          { className: "notion-action-btn", style: { border: "1px solid #EDECE9" }, onClick: prevMonth },
-          "\u2190"
-        ),
-        React.createElement(
-          "button",
-          { className: "notion-action-btn", style: { border: "1px solid #EDECE9" }, onClick: goToday },
-          "Hari ini"
-        ),
-        React.createElement(
-          "button",
-          { className: "notion-action-btn", style: { border: "1px solid #EDECE9" }, onClick: nextMonth },
-          "\u2192"
-        )
-      )
-    ),
-
-    // 4. Side-by-Side Calendar & Activity Panel Layout (Guaranteed Side-by-Side Flex)
-    React.createElement(
-      "div",
-      {
-        className: "notion-calendar-layout",
-        style: {
-          display: "flex",
-          flexDirection: "row",
-          alignItems: "flex-start",
-          gap: 16,
-          width: "100%",
-          boxSizing: "border-box",
-          marginBottom: 24
-        }
-      },
-      // Left / Main: Compact Calendar Grid (Shrunk to give room to sidebar)
-      React.createElement(
-        "div",
-        {
-          className: "notion-calendar-main",
-          style: {
-            flex: "1 1 0%",
-            minWidth: 0,
-            maxWidth: "calc(100% - 326px)",
-            boxSizing: "border-box"
-          }
-        },
-        React.createElement(
-          "table",
-          { className: "notion-calendar-table" },
-        React.createElement(
-          "thead",
-          null,
+          "div",
+          { className: "nb-cal-topbar" },
+          React.createElement("div", { style: { fontSize: 16, fontWeight: 800 } }, monthsList[selMonth - 1] + " " + selYear),
           React.createElement(
-            "tr",
-            null,
-            daysHeader.map(function (d, idx) {
-              return React.createElement("th", { key: d, style: { color: idx === 0 ? "#E03E3E" : "#787774" } }, d);
-            })
+            "div",
+            { className: "nb-cal-legend" },
+            React.createElement("span", { className: "nb-cal-leg-item" }, React.createElement("span", { className: "nb-cal-dot nb-tab-sage" }), "Masuk"),
+            React.createElement("span", { className: "nb-cal-leg-item" }, React.createElement("span", { className: "nb-cal-dot nb-tab-rose" }), "Keluar"),
+            React.createElement("span", { className: "nb-cal-leg-item" }, React.createElement("span", { className: "nb-cal-dot nb-tab-butter" }), "Tagihan")
           )
         ),
+
+        // 7-Column Weekday Headers
         React.createElement(
-          "tbody",
-          null,
-          Array.from({ length: totalRows }).map(function (_, rIdx) {
+          "div",
+          { className: "nb-cal-weekdays" },
+          daysHeader.map(function (d, idx) {
+            return React.createElement("div", { key: d, className: "nb-cal-weekday" + (idx === 0 ? " is-sun" : "") }, d);
+          })
+        ),
+
+        // 7-Column Day Grid
+        React.createElement(
+          "div",
+          { className: "nb-cal-grid" },
+          Array.from({ length: totalCells }).map(function (_, cellIndex) {
+            var dayNum = cellIndex - firstDayIndex + 1;
+            var colIdx = cellIndex % 7;
+            var isWeekend = colIdx === 0 || colIdx === 6;
+
+            if (dayNum < 1 || dayNum > totalDaysInMonth) {
+              return React.createElement("div", { key: "empty-" + cellIndex, className: "nb-cal-cell is-empty" });
+            }
+
+            var dateKey = toKey(selYear, selMonth, dayNum);
+            var isToday = dateKey === todayKey;
+            var isSelected = dateKey === selDateStr;
+            var dayExp = dailyExpenses[dateKey] || [];
+            var dayInc = dailyIncomes[dateKey] || [];
+            var dayBill = dailyBills[dateKey] || [];
+
+            var dayTotalExp = dayExp.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
+            var dayTotalInc = dayInc.reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
+            var txCount = dayExp.length + dayInc.length;
+
             return React.createElement(
-              "tr",
-              { key: "row-" + rIdx },
-              Array.from({ length: 7 }).map(function (__, cIdx) {
-                var cellIndex = rIdx * 7 + cIdx;
-                var dayNum = cellIndex - firstDayIndex + 1;
-                if (dayNum < 1 || dayNum > totalDaysInMonth) {
-                  return React.createElement("td", { key: "empty-" + cellIndex, style: { background: "#FAF9F8" } });
-                }
-
-                var dateKey = toKey(selYear, selMonth, dayNum);
-                var isToday = dateKey === todayKey;
-                var isSelected = dateKey === selDateStr;
-                var dayExp = dailyExpenses[dateKey] || [];
-                var dayInc = dailyIncomes[dateKey] || [];
-                var dayBill = dailyBills[dateKey] || [];
-
-                return React.createElement(
-                  "td",
-                  {
-                    key: dateKey,
-                    onClick: function () { setSelDateStr(dateKey); },
-                    style: {
-                      background: isSelected ? "rgba(35, 131, 226, 0.05)" : "transparent",
-                      cursor: "pointer"
-                    }
-                  },
-                  React.createElement(
-                    "div",
-                    { className: "notion-calendar-date-badge" + (isToday ? " is-today" : "") },
-                    dayNum
-                  ),
-                  // Bill chip (yellow)
-                  dayBill.map(function (b) {
-                    return React.createElement(
-                      "span",
-                      {
-                        key: "bill-" + b.id,
-                        className: "notion-tag notion-tag-yellow",
-                        style: { fontSize: 10, padding: "1px 5px", marginBottom: 2, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
-                      },
-                      b.nama
-                    );
-                  }),
-                  // Expense chip (red) with transaction name/note
-                  dayExp.map(function (e) {
-                    var noteLabel = e.keperluan ? ("" + e.keperluan) : "";
-                    return React.createElement(
-                      "span",
-                      {
-                        key: "exp-" + e.id,
-                        className: "notion-tag notion-tag-red",
-                        title: e.keperluan + ": -" + fmt(e.nominal),
-                        style: { fontSize: 10, padding: "1px 5px", marginBottom: 2, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
-                      },
-                      "-" + fmt(e.nominal) + (noteLabel ? (" " + noteLabel) : "")
-                    );
-                  }),
-                  // Income chip (green) with transaction source/note
-                  dayInc.map(function (i) {
-                    var noteLabel = i.sumber ? ("" + i.sumber) : "";
-                    return React.createElement(
-                      "span",
-                      {
-                        key: "inc-" + i.id,
-                        className: "notion-tag notion-tag-green",
-                        title: i.sumber + ": +" + fmt(i.nominal),
-                        style: { fontSize: 10, padding: "1px 5px", marginBottom: 2, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
-                      },
-                      "+" + fmt(i.nominal) + (noteLabel ? (" " + noteLabel) : "")
-                    );
-                  })
-                );
-              })
+              "div",
+              {
+                key: dateKey,
+                onClick: function () { setSelDateStr(dateKey); },
+                className: "nb-cal-cell" + (isWeekend ? " is-weekend" : "") + (isSelected ? " is-selected" : "") + (isToday ? " is-today" : "")
+              },
+              React.createElement(
+                "div",
+                { className: "nb-cal-cell-head" },
+                React.createElement("span", { className: "nb-cal-num" + (isToday ? " is-today" : "") + (colIdx === 0 && !isToday ? " is-sun" : "") }, dayNum),
+                txCount > 0 && React.createElement("span", { className: "nb-cal-txcount" }, txCount + "x")
+              ),
+              React.createElement(
+                "div",
+                { className: "nb-cal-cell-body" },
+                dayTotalInc > 0 && React.createElement(
+                  "div",
+                  { className: "nb-cal-pill nb-cal-pill-inc", title: "Pemasukan: +" + fmt(dayTotalInc) },
+                  "+" + fmtShortRp(dayTotalInc)
+                ),
+                dayTotalExp > 0 && React.createElement(
+                  "div",
+                  { className: "nb-cal-pill nb-cal-pill-exp", title: "Pengeluaran: -" + fmt(dayTotalExp) },
+                  "-" + fmtShortRp(dayTotalExp)
+                ),
+                dayBill.length > 0 && React.createElement(
+                  "div",
+                  { className: "nb-cal-pill nb-cal-pill-bill", title: dayBill.map(function (b) { return b.nama; }).join(", ") },
+                  dayBill.length === 1 ? dayBill[0].nama : (dayBill.length + " Tagihan")
+                )
+              )
             );
           })
         )
       ),
-      // Right / Side: Selected Day Activity Panel (Direct Sibling in Flex Row)
+
+      // Right: Sticky Activity Detail Panel
       React.createElement(
         "div",
-        {
-          className: "notion-calendar-sidebar",
-          style: {
-            width: 310,
-            minWidth: 310,
-            maxWidth: 310,
-            flexShrink: 0,
-            background: "#F7F6F3",
-            border: "1px solid #EDECE9",
-            borderRadius: 8,
-            padding: "14px 16px",
-            boxSizing: "border-box",
-            position: "sticky",
-            top: 16
-          }
-        },
+        { className: "nb-folder-card nb-cal-side" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-butter" }),
         React.createElement(
           "div",
-          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 } },
-          React.createElement("div", { style: { fontSize: 13, fontWeight: 700, color: "#37352F" } }, selDateStr ? ("Aktivitas " + selDateStr) : "Pilih Tanggal"),
-          selDateStr && React.createElement(
+          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, paddingBottom: 10, borderBottom: "2px solid #27272A" } },
+          React.createElement(
+            "div",
+            null,
+            React.createElement("div", { style: { fontSize: 15, fontWeight: 800 } }, formatReadableKey(selDateStr)),
+            selDateStr === todayKey && React.createElement("span", { className: "notion-tag notion-tag-yellow", style: { fontSize: 10, padding: "1px 6px", marginTop: 4 } }, "Hari Ini")
+          ),
+          p.onAddExpense && React.createElement(
             "button",
-            { className: "notion-action-btn", style: { padding: "2px 6px", fontSize: 11 }, onClick: function () { setSelDateStr(null); } },
-            "Tutup X"
+            {
+              className: "notion-action-btn",
+              style: { fontSize: 11, padding: "4px 9px", background: "#F5E1A4" },
+              onClick: p.onAddExpense
+            },
+            "+ Catat"
           )
         ),
-        !selDateStr
-          ? React.createElement("div", { style: { color: "#787774", fontSize: 12, lineHeight: 1.5 } }, "Klik salah satu kotak tanggal di kalender sebelah kiri untuk melihat rincian pengeluaran dan pemasukan pada tanggal tersebut.")
-          : (selectedDateBills.length === 0 && selectedDateExpenses.length === 0 && selectedDateIncomes.length === 0)
-            ? React.createElement("div", { style: { color: "#787774", fontSize: 12 } }, "Tidak ada aktivitas transaksi pada tanggal ini.")
-            : React.createElement(
-                "div",
-                { style: { display: "flex", flexDirection: "column", gap: 8, maxHeight: "calc(100vh - 240px)", minHeight: 180, overflowY: "auto", paddingRight: 4 } },
-                selectedDateBills.map(function (b) {
-                  return React.createElement(
+
+        // Daily Summary inside Right Panel
+        (selDayExpTotal > 0 || selDayIncTotal > 0) && React.createElement(
+          "div",
+          { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 } },
+          selDayIncTotal > 0 && React.createElement("span", { className: "notion-tag notion-tag-green", style: { fontSize: 11 } }, "+" + fmt(selDayIncTotal)),
+          selDayExpTotal > 0 && React.createElement("span", { className: "notion-tag notion-tag-red", style: { fontSize: 11 } }, "-" + fmt(selDayExpTotal))
+        ),
+
+        (selectedDateBills.length === 0 && selectedDateExpenses.length === 0 && selectedDateIncomes.length === 0)
+          ? React.createElement(
+              "div",
+              { style: { padding: "24px 8px", textAlign: "center", color: "#71717A", fontSize: 12, lineHeight: 1.5 } },
+              "Tidak ada transaksi atau tagihan jatuh tempo pada tanggal ini."
+            )
+          : React.createElement(
+              "div",
+              { className: "nb-cal-list" },
+              selectedDateBills.map(function (b) {
+                return React.createElement(
+                  "div",
+                  { key: b.id, className: "nb-cal-item is-bill" },
+                  React.createElement(
                     "div",
-                    { key: b.id, className: "notion-calendar-sidebar-item", style: { display: "flex", justifyContent: "space-between", fontSize: 12 } },
-                    React.createElement("span", null, "Tagihan: ", React.createElement("strong", null, b.nama)),
-                    React.createElement("span", { className: "notion-tag notion-tag-yellow" }, fmt(b.nominal))
-                  );
-                }),
-                selectedDateExpenses.map(function (e) {
-                  return React.createElement(
+                    { style: { minWidth: 0, flex: 1 } },
+                    React.createElement("div", { style: { fontSize: 12, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, b.nama),
+                    React.createElement("div", { style: { fontSize: 11, color: "#52525B" } }, b.is_installment ? "Cicilan Jatuh Tempo" : "Tagihan Jatuh Tempo")
+                  ),
+                  React.createElement("span", { className: "notion-tag notion-tag-yellow", style: { fontWeight: 700 } }, fmt(b.nominal))
+                );
+              }),
+              selectedDateExpenses.map(function (e) {
+                return React.createElement(
+                  "div",
+                  {
+                    key: e.id,
+                    className: "nb-cal-item is-exp",
+                    onClick: function () { if (p.onEdit) p.onEdit(e); },
+                    title: "Klik untuk edit transaksi"
+                  },
+                  React.createElement(
                     "div",
-                    { key: e.id, className: "notion-calendar-sidebar-item", style: { display: "flex", justifyContent: "space-between", fontSize: 12 } },
-                    React.createElement("div", { style: { display: "flex", flexDirection: "column" } },
-                      React.createElement("span", { style: { fontWeight: 600 } }, e.keperluan),
-                      React.createElement("span", { style: { color: "#787774", fontSize: 11 } }, e.kategori + (e.catatan ? (" - " + e.catatan) : ""))
-                    ),
-                    React.createElement("span", { style: { color: "#5D1715", fontWeight: 700, whiteSpace: "nowrap" } }, "-" + fmt(e.nominal))
-                  );
-                }),
-                selectedDateIncomes.map(function (i) {
-                  return React.createElement(
+                    { style: { minWidth: 0, flex: 1 } },
+                    React.createElement("div", { style: { fontSize: 12, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, e.keperluan),
+                    React.createElement("div", { style: { fontSize: 11, color: "#52525B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (e.kategori || "Pengeluaran") + (e.bayar ? (" | " + e.bayar) : "") + (e.catatan ? (" - " + e.catatan) : ""))
+                  ),
+                  React.createElement("span", { style: { color: window.darkMode ? "#FCA5A5" : "#6B2626", fontWeight: 800, fontSize: 12, whiteSpace: "nowrap" } }, "-" + fmt(e.nominal))
+                );
+              }),
+              selectedDateIncomes.map(function (i) {
+                return React.createElement(
+                  "div",
+                  { key: i.id, className: "nb-cal-item is-inc" },
+                  React.createElement(
                     "div",
-                    { key: i.id, className: "notion-calendar-sidebar-item", style: { display: "flex", justifyContent: "space-between", fontSize: 12 } },
-                    React.createElement("div", { style: { display: "flex", flexDirection: "column" } },
-                      React.createElement("span", { style: { fontWeight: 600 } }, i.sumber),
-                      React.createElement("span", { style: { color: "#787774", fontSize: 11 } }, i.metode + (i.catatan ? (" - " + i.catatan) : ""))
-                    ),
-                    React.createElement("span", { style: { color: "#1C3829", fontWeight: 700, whiteSpace: "nowrap" } }, "+" + fmt(i.nominal))
-                  );
-                })
-              )
-          )
+                    { style: { minWidth: 0, flex: 1 } },
+                    React.createElement("div", { style: { fontSize: 12, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, i.sumber),
+                    React.createElement("div", { style: { fontSize: 11, color: "#52525B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, (i.metode || "Transfer") + (i.catatan ? (" - " + i.catatan) : ""))
+                  ),
+                  React.createElement("span", { style: { color: window.darkMode ? "#6EE7B7" : "#1E4631", fontWeight: 800, fontSize: 12, whiteSpace: "nowrap" } }, "+" + fmt(i.nominal))
+                );
+              })
+            )
       )
     )
   );
@@ -6625,7 +6619,7 @@ function App() {
         });
         if (view === "pemasukan") return React.createElement(PemasukanView, { key: "view-inc", income: income, paydayDate: paydayDate, onAdd: function () { setEditInc(null); setSIF(true); }, onEdit: function (item) { setEditInc(item); setSIF(true); }, onDelete: function (id) { setDT({ type: "income", id: id }); } });
         if (view === "pengeluaran") return React.createElement(PengeluaranView, { key: "view-exp", expenses: expenses, paydayDate: paydayDate, onAdd: function () { setEditExp(null); setSEF(true); }, onEdit: function (item) { setEditExp(item); setSEF(true); }, onDelete: function (id, item) { var lbl = item ? (item.keperluan + " (" + fmt(item.nominal) + ")") : ""; setDT({ type: "expense", id: id, label: lbl }); }, onOpenRepeat: function () { setShowRepeatModal(true); } });
-        if (view === "kalender-harian") return React.createElement(KalenderPengeluaranView, { key: "view-kph", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onEdit: function (item) { setEditExp(item); setSEF(true); }, onSave: saveExpense });
+        if (view === "kalender-harian") return React.createElement(KalenderPengeluaranView, { key: "view-kph", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onEdit: function (item) { setEditExp(item); setSEF(true); }, onSave: saveExpense, onAddExpense: function () { setEditExp(null); setSEF(true); } });
         if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", savings: savings, paydayDate: paydayDate, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); } });
         if (view === "cicilan") return React.createElement(CicilanView, { key: "view-ccl", income: income, expenses: expenses, paydayDate: paydayDate, onSaveExpense: saveExpense, showToast: tk.show });
         if (view === "analisis-bulanan") return React.createElement(AnalisisBulananView, { key: "view-amb", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onUpdatePayday: updatePaydayDate });
