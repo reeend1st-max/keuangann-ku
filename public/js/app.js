@@ -233,6 +233,47 @@ function daysUntilDue(tanggalStr) {
   return Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
+// Geser tanggal format DD/MM/YYYY sebanyak deltaMonths bulan (menjaga tanggal valid di akhir bulan)
+function shiftMonthDateStr(dateStr, deltaMonths) {
+  if (!dateStr) return todayStr();
+  var parts = String(dateStr).split("/");
+  if (parts.length !== 3) return dateStr;
+  var d = parseInt(parts[0], 10) || 1;
+  var m = parseInt(parts[1], 10) || 1;
+  var y = parseInt(parts[2], 10) || new Date().getFullYear();
+  var totalM = (y * 12 + (m - 1)) + (deltaMonths || 0);
+  var newY = Math.floor(totalM / 12);
+  var newM = (((totalM % 12) + 12) % 12) + 1;
+  var maxD = new Date(newY, newM, 0).getDate();
+  var clampedD = Math.min(Math.max(1, d), maxD);
+  return String(clampedD).padStart(2, "0") + "/" + String(newM).padStart(2, "0") + "/" + newY;
+}
+
+// Tentukan status label & warna pill untuk tabel Tagihan Mendatang (Opsi B)
+function getBillStatusInfo(bill, days) {
+  if (days === null || days === undefined) {
+    return { text: "-", tagClass: "notion-tag-gray", needsCheck: false };
+  }
+  if (days > 0) {
+    return {
+      text: days + " hari lagi",
+      tagClass: days <= 3 ? "notion-tag-yellow" : "notion-tag-gray",
+      needsCheck: false
+    };
+  }
+  if (days === 0) {
+    return { text: "Hari ini", tagClass: "notion-tag-yellow", needsCheck: false };
+  }
+  // Jatuh tempo < hari ini
+  var today = todayStr();
+  var isCreatedToday = !!(bill && bill.tanggal_input === today);
+  var isConfirmedOverdue = !!(bill && bill.confirmed_overdue);
+  if (isCreatedToday && !isConfirmedOverdue) {
+    return { text: "Cek jatuh tempo", tagClass: "notion-tag-yellow", needsCheck: true };
+  }
+  return { text: "Telat " + Math.abs(days) + " hari", tagClass: "notion-tag-red", needsCheck: false };
+}
+
 function getBills() {
   try {
     var raw = localStorage.getItem("keuangan_upcoming_bills");
@@ -1949,39 +1990,115 @@ function TagihanForm(p) {
   var initial = p.initial || {};
   var _nama = useState(initial.nama || ""), nama = _nama[0], setNama = _nama[1];
   var _nom = useState(initial.nominal ? formatRupiahInput(initial.nominal) : ""), nominal = _nom[0], setNominal = _nom[1];
-  var _tgl = useState(initial.tanggal || ""), tanggal = _tgl[0], setTanggal = _tgl[1];
+  var _tgl = useState(initial.tanggal || todayStr()), tanggal = _tgl[0], setTanggal = _tgl[1];
   var _kat = useState(initial.kategori || "Tagihan"), kategori = _kat[0], setKategori = _kat[1];
   var _met = useState(initial.metode || "Transfer"), metode = _met[0], setMetode = _met[1];
   var _rep = useState(initial.repeat || "monthly"), repeat = _rep[0], setRepeat = _rep[1];
   var _cat = useState(initial.catatan || ""), catatan = _cat[0], setCatatan = _cat[1];
   var _err = useState(""), err = _err[0], setErr = _err[1];
 
+  // Opsi B state: toggle bulan depan, mode manual tanggal lewat, dan konfirmasi telat
+  var _nextMo = useState(false), isNextMonth = _nextMo[0], setIsNextMonth = _nextMo[1];
+  var _manualPast = useState(false), manualPast = _manualPast[0], setManualPast = _manualPast[1];
+  var _confOver = useState(!!initial.confirmed_overdue), confirmedOverdue = _confOver[0], setConfirmedOverdue = _confOver[1];
+  var _shifted = useState(null), shiftedFrom = _shifted[0], setShiftedFrom = _shifted[1];
+
   useEffect(function () {
     if (p.open && initial && initial.id) {
+      var initTgl = initial.tanggal || todayStr();
       setNama(initial.nama || "");
       setNominal(initial.nominal ? formatRupiahInput(initial.nominal) : "");
-      setTanggal(initial.tanggal || "");
+      setTanggal(initTgl);
       setKategori(initial.kategori || "Tagihan");
       setMetode(initial.metode || "Transfer");
       setRepeat(initial.repeat || "monthly");
       setCatatan(initial.catatan || "");
+      setIsNextMonth(false);
+      setManualPast(daysUntilDue(initTgl) < 0);
+      setConfirmedOverdue(!!initial.confirmed_overdue);
+      setShiftedFrom(null);
       setErr("");
     } else if (p.open && !initial.id) {
-      setNama(""); setNominal(""); setTanggal(""); setKategori("Tagihan");
-      setMetode("Transfer"); setRepeat("monthly"); setCatatan(""); setErr("");
+      setNama(""); setNominal(""); setTanggal(todayStr()); setKategori("Tagihan");
+      setMetode("Transfer"); setRepeat("monthly"); setCatatan("");
+      setIsNextMonth(false); setManualPast(false); setConfirmedOverdue(false); setShiftedFrom(null);
+      setErr("");
     }
   }, [p.open]);
+
+  function handleDateChange(pickedStr) {
+    setErr("");
+    var now = new Date();
+    var pParts = parseDateParts(pickedStr);
+    var isCurrentMonth = (pParts.year === now.getFullYear() && pParts.month === (now.getMonth() + 1));
+    var diff = daysUntilDue(pickedStr);
+
+    // Aturan Opsi B: Jika memilih tanggal yang sudah lewat pada bulan berjalan dan tidak dalam mode manual lewat -> otomatis arahkan ke bulan depan
+    if (!manualPast && diff !== null && diff < 0 && isCurrentMonth) {
+      var nextStr = shiftMonthDateStr(pickedStr, 1);
+      setTanggal(nextStr);
+      setShiftedFrom(pickedStr);
+      setIsNextMonth(true);
+      setConfirmedOverdue(false);
+      return;
+    }
+
+    setTanggal(pickedStr);
+    setShiftedFrom(null);
+    setIsNextMonth(false);
+    if (diff !== null && diff >= 0) {
+      setConfirmedOverdue(false);
+    }
+  }
+
+  function handleToggleNextMonth(checked) {
+    setErr("");
+    if (checked) {
+      if (shiftedFrom) {
+        setTanggal(shiftMonthDateStr(shiftedFrom, 1));
+      } else {
+        setShiftedFrom(tanggal);
+        setTanggal(shiftMonthDateStr(tanggal, 1));
+      }
+      setManualPast(false);
+      setIsNextMonth(true);
+      setConfirmedOverdue(false);
+    } else {
+      if (shiftedFrom) {
+        setTanggal(shiftedFrom);
+        setManualPast(daysUntilDue(shiftedFrom) < 0);
+        setShiftedFrom(null);
+      } else {
+        var backStr = shiftMonthDateStr(tanggal, -1);
+        setTanggal(backStr);
+        setManualPast(daysUntilDue(backStr) < 0);
+      }
+      setIsNextMonth(false);
+    }
+  }
+
+  function handleUseManualCurrentMonth() {
+    var targetStr = shiftedFrom || tanggal;
+    setTanggal(targetStr);
+    setShiftedFrom(null);
+    setIsNextMonth(false);
+    setManualPast(true);
+    setConfirmedOverdue(false);
+  }
 
   function save() {
     if (!nama.trim()) return setErr("Nama tagihan wajib diisi.");
     var nom = parseRupiahInput(nominal);
     if (!nom || nom <= 0) return setErr("Nominal harus diisi dan lebih dari 0.");
     if (!tanggal || !tanggal.match(/^\d{2}\/\d{2}\/\d{4}$/)) return setErr("Tanggal format DD/MM/YYYY wajib diisi.");
+    var dueDiff = daysUntilDue(tanggal);
     var bill = {
       id: initial.id || uid(),
       nama: nama.trim(),
       nominal: nom,
       tanggal: tanggal,
+      tanggal_input: initial.id ? (initial.tanggal_input || "") : todayStr(),
+      confirmed_overdue: (dueDiff !== null && dueDiff < 0) ? !!confirmedOverdue : false,
       kategori: kategori,
       metode: metode,
       repeat: repeat,
@@ -1992,11 +2109,13 @@ function TagihanForm(p) {
     if (p.onClose) p.onClose();
   }
 
+  var curDueDiff = daysUntilDue(tanggal);
+  var isPastDueSelected = curDueDiff !== null && curDueDiff < 0;
   var allCatKeys = Object.keys(CATS).concat(Object.keys(window.customCats || {})).filter(function (v, i, a) { return a.indexOf(v) === i; });
 
   return React.createElement(
     Modal,
-    { open: p.open, onClose: p.onClose, title: p.initial && p.initial.id ? "  Edit Tagihan" : " Tambah Tagihan Mendatang", width: 460 },
+    { open: p.open, onClose: p.onClose, title: p.initial && p.initial.id ? "Edit Tagihan" : "Tambah Tagihan Mendatang", width: 470 },
     React.createElement(
       "div",
       { style: { display: "flex", flexDirection: "column", gap: 14 } },
@@ -2015,8 +2134,104 @@ function TagihanForm(p) {
             style: { background: T.panel, border: "1.5px solid " + T.border, borderRadius: 9, padding: "9px 12px", color: T.coral, fontSize: 15, fontWeight: 800, outline: "none", fontFamily: "inherit" }
           })
         ),
-        React.createElement(DDatePicker, { label: "Tanggal Jatuh Tempo", value: tanggal, onChange: setTanggal })
+        React.createElement(DDatePicker, { label: "Tanggal Jatuh Tempo", value: tanggal, onChange: handleDateChange })
       ),
+
+      // Panel Kontrol Opsi B: Toggle Bulan Depan & Opsi Manual Tanggal Lewat
+      React.createElement(
+        "div",
+        {
+          style: {
+            background: T.panel,
+            border: "1.5px solid " + T.border,
+            borderRadius: 10,
+            padding: "10px 12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8
+          }
+        },
+        React.createElement(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" } },
+          React.createElement(
+            "label",
+            { style: { display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer" } },
+            React.createElement("input", {
+              type: "checkbox",
+              checked: isNextMonth,
+              onChange: function (e) { handleToggleNextMonth(e.target.checked); },
+              style: { width: 15, height: 15, cursor: "pointer", margin: 0 }
+            }),
+            "Tagihan bulan depan (+1 bulan)"
+          ),
+          React.createElement(
+            "span",
+            { style: { fontSize: 11, fontWeight: 700, color: curDueDiff > 0 ? T.sage : curDueDiff === 0 ? T.amber : T.coral } },
+            curDueDiff === null ? "" : curDueDiff > 0 ? (curDueDiff + " hari lagi") : curDueDiff === 0 ? "Jatuh tempo hari ini" : ("Lewat " + Math.abs(curDueDiff) + " hari")
+          )
+        ),
+        shiftedFrom && React.createElement(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 11, color: T.textSub, background: T.sageDim, padding: "6px 8px", borderRadius: 7 } },
+          React.createElement("span", null, "Tanggal " + shiftedFrom + " sudah lewat di bulan ini, otomatis diarahkan ke " + tanggal + "."),
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: handleUseManualCurrentMonth,
+              style: { background: "#FFFFFF", border: "1px solid #27272A", borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: "#18181B", cursor: "pointer" }
+            },
+            "Pakai " + shiftedFrom + " (Manual)"
+          )
+        ),
+        !shiftedFrom && !isPastDueSelected && React.createElement(
+          "label",
+          { style: { display: "inline-flex", alignItems: "center", gap: 7, fontSize: 11, color: T.textSub, cursor: "pointer" } },
+          React.createElement("input", {
+            type: "checkbox",
+            checked: manualPast,
+            onChange: function (e) { setManualPast(e.target.checked); },
+            style: { width: 13, height: 13, cursor: "pointer", margin: 0 }
+          }),
+          "Izinkan input tanggal yang sudah lewat di bulan ini (manual)"
+        ),
+        isPastDueSelected && React.createElement(
+          "div",
+          { style: { display: "flex", flexDirection: "column", gap: 6, background: T.amberDim, padding: "8px 10px", borderRadius: 8, border: "1px solid " + T.amber + "40" } },
+          React.createElement(
+            "div",
+            { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 11, color: T.amber, fontWeight: 700 } },
+            React.createElement("span", null, "Jatuh tempo (" + tanggal + ") lebih awal dari hari ini."),
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                onClick: function () { handleToggleNextMonth(true); },
+                style: { background: "#FFFFFF", border: "1.5px solid #27272A", borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: "#18181B", cursor: "pointer" }
+              },
+              "Geser +1 Bulan"
+            )
+          ),
+          React.createElement(
+            "label",
+            { style: { display: "inline-flex", alignItems: "center", gap: 7, fontSize: 11, color: T.text, fontWeight: 600, cursor: "pointer" } },
+            React.createElement("input", {
+              type: "checkbox",
+              checked: confirmedOverdue,
+              onChange: function (e) { setConfirmedOverdue(e.target.checked); },
+              style: { width: 14, height: 14, cursor: "pointer", margin: 0 }
+            }),
+            "Konfirmasi memang telat bulan ini (tampilkan status Telat)"
+          ),
+          !confirmedOverdue && React.createElement(
+            "div",
+            { style: { fontSize: 10, color: T.textSub } },
+            "Jika tidak dicentang, tabel menampilkan status \"Cek jatuh tempo\"."
+          )
+        )
+      ),
+
       React.createElement(
         "div",
         { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 } },
@@ -2028,9 +2243,9 @@ function TagihanForm(p) {
         value: repeat,
         onChange: setRepeat,
         options: [
-          { value: "none", label: " Tidak Berulang (Sekali Saja)" },
-          { value: "monthly", label: " Berulang Setiap Bulan" },
-          { value: "yearly", label: " Berulang Setiap Tahun" }
+          { value: "none", label: "Tidak Berulang (Sekali Saja)" },
+          { value: "monthly", label: "Berulang Setiap Bulan" },
+          { value: "yearly", label: "Berulang Setiap Tahun" }
         ]
       }),
       React.createElement(DInput, { label: "Catatan (opsional)", value: catatan, onChange: setCatatan, placeholder: "Keterangan tambahan..." }),
@@ -2114,6 +2329,9 @@ function BayarTagihanModal(p) {
 
 // -- Tagihan Mendatang - Widget untuk Dashboard --------------------------------
 function getInstallmentDueDate(inst) {
+  if (inst && inst.override_due_date) {
+    return inst.override_due_date;
+  }
   var now = new Date();
   var curY = now.getFullYear();
   var curM = now.getMonth();
@@ -2202,6 +2420,41 @@ function TagihanMendatangWidget(p) {
     if (p.showToast) p.showToast("Tagihan dihapus.", "info");
   }
 
+  function handleShiftNextMonth(bill) {
+    if (!bill) return;
+    var newTgl = shiftMonthDateStr(bill.tanggal || todayStr(), 1);
+    if (bill.is_installment && bill.installment_id) {
+      var existingInst = getInstallments();
+      var updatedInst = existingInst.map(function (x) {
+        if (x.id === bill.installment_id) {
+          return Object.assign({}, x, {
+            override_due_date: newTgl,
+            confirmed_overdue: false,
+            updated_at: Date.now()
+          });
+        }
+        return x;
+      });
+      saveInstallments(updatedInst);
+      setInsts(updatedInst);
+      if (p.showToast) p.showToast("Jatuh tempo " + bill.nama + " digeser ke " + newTgl + " (+1 bulan)", "success");
+      return;
+    }
+    var existingBills = getBills();
+    var updatedBills = existingBills.map(function (b) {
+      if (b.id === bill.id) {
+        return Object.assign({}, b, {
+          tanggal: newTgl,
+          confirmed_overdue: false
+        });
+      }
+      return b;
+    });
+    saveBills(updatedBills);
+    reload();
+    if (p.showToast) p.showToast("Jatuh tempo " + bill.nama + " digeser ke " + newTgl + " (+1 bulan)", "success");
+  }
+
   function handleBayar(nom, metode, tanggal) {
     var bill = bayarBill;
     if (!bill) return;
@@ -2250,6 +2503,7 @@ function TagihanMendatangWidget(p) {
             status: isLunas ? "lunas" : "aktif",
             last_paid_at: Date.now(),
             last_paid_month: curMonthKey,
+            override_due_date: x.override_due_date ? shiftMonthDateStr(x.override_due_date, 1) : null,
             updated_at: Date.now()
           });
         }
@@ -2284,6 +2538,8 @@ function TagihanMendatangWidget(p) {
         var newBill = Object.assign({}, bill, {
           id: uid(),
           tanggal: newTgl,
+          tanggal_input: todayStr(),
+          confirmed_overdue: false,
           status: "pending",
           cicilan_berjalan: nextCount,
           nominal: nextNominal,
@@ -2329,6 +2585,8 @@ function TagihanMendatangWidget(p) {
       kategori: "Cicilan / Pinjaman",
       nominal: nom,
       tanggal: tgl,
+      tanggal_input: x.tanggal_input || "",
+      confirmed_overdue: !!x.confirmed_overdue,
       _days: daysUntilDue(tgl),
       _type: "installment"
     };
@@ -2388,8 +2646,9 @@ function TagihanMendatangWidget(p) {
               null,
               pendingBills.map(function (b) {
                 var days = b._days;
-                var statusText = days === null ? "-" : days < 0 ? ("Telat " + Math.abs(days) + " hari") : days === 0 ? "Hari ini" : (days + " hari lagi");
-                var tagClass = days === null ? "notion-tag-gray" : days < 0 ? "notion-tag-red" : days <= 3 ? "notion-tag-yellow" : "notion-tag-gray";
+                var stInfo = getBillStatusInfo(b, days);
+                var statusText = stInfo.text;
+                var tagClass = stInfo.tagClass;
                 return React.createElement(
                   "tr",
                   { key: b.id },
@@ -2422,6 +2681,21 @@ function TagihanMendatangWidget(p) {
                         onClick: function () { setBayarBill(b); }
                       },
                       "Bayar"
+                    ),
+                    React.createElement(
+                      "button",
+                      {
+                        className: "notion-action-btn",
+                        title: "Geser jatuh tempo +1 bulan ke depan",
+                        style: {
+                          padding: "2px 7px",
+                          fontSize: 11,
+                          marginLeft: 6,
+                          background: (days !== null && days < 0) ? "#F5E1A4" : undefined
+                        },
+                        onClick: function () { handleShiftNextMonth(b); }
+                      },
+                      "+1 Bln"
                     ),
                     !b.is_installment && React.createElement(
                       "button",
@@ -4493,6 +4767,9 @@ function CicilanModal(p) {
       tenor_bulan: numTenor,
       cicilan_berjalan: numSudah,
       tanggal_jatuh_tempo: numJatuhTempo,
+      tanggal_input: init.id ? (init.tanggal_input || "") : todayStr(),
+      override_due_date: (init.id && parseInt(init.tanggal_jatuh_tempo, 10) === numJatuhTempo) ? (init.override_due_date || null) : null,
+      confirmed_overdue: init.id ? !!init.confirmed_overdue : false,
       catatan: catatan.trim(),
       status: numSudah >= numTenor ? "lunas" : "aktif",
       updated_at: Date.now()
@@ -4776,6 +5053,7 @@ function CicilanView(p) {
           status: isLunas ? "lunas" : "aktif",
           last_paid_at: Date.now(),
           last_paid_month: curMonthKey,
+          override_due_date: x.override_due_date ? shiftMonthDateStr(x.override_due_date, 1) : null,
           updated_at: Date.now()
         });
       }
