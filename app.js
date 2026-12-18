@@ -1785,8 +1785,8 @@ function TabunganView(p) {
             ),
             React.createElement(
               "div",
-              { style: { width: "100%", height: 6, background: "#EDECE9", borderRadius: 3, overflow: "hidden" } },
-              React.createElement("div", { className: "anim-progress-fill", style: { height: "100%", width: pct + "%", background: "#2383E2", borderRadius: 3 } })
+              { style: { width: "100%", height: 8, background: "#ECE8DF", border: "1.5px solid #27272A", borderRadius: 6, overflow: "hidden" } },
+              React.createElement("div", { className: "anim-progress-fill", style: { height: "100%", width: pct + "%", background: "#A8C4E0", borderRadius: 4 } })
             )
           );
         })
@@ -3069,15 +3069,16 @@ function PengeluaranView(p) {
       )
     ),
 
-    // 3. Thin Horizontal Progress Bar (6px, grey track, red fill #E03E3E)
+    // 3. Thin Horizontal Progress Bar (Soft Neo-Brutalism)
     React.createElement(
       "div",
       {
         style: {
           width: "100%",
-          height: 6,
-          background: "#EDECE9",
-          borderRadius: 3,
+          height: 10,
+          background: "#ECE8DF",
+          border: "1.5px solid #27272A",
+          borderRadius: 6,
           overflow: "hidden",
           marginTop: 6,
           marginBottom: 20
@@ -3088,8 +3089,8 @@ function PengeluaranView(p) {
         style: {
           height: "100%",
           width: Math.min(100, expPct) + "%",
-          background: "#E03E3E",
-          borderRadius: 3,
+          background: "#E8B4B4",
+          borderRadius: 4,
           transition: "width 0.25s ease"
         }
       })
@@ -3277,82 +3278,45 @@ function PengeluaranView(p) {
 
 
 
-// -- Analisis Bulanan View -----------------------------------------------------
+function fmtShortRp(n) {
+  var abs = Math.abs(n || 0);
+  if (abs === 0) return "0";
+  if (abs >= 1000000) {
+    var jt = abs / 1000000;
+    return (jt % 1 === 0 ? jt.toFixed(0) : jt.toFixed(1).replace(".", ",")) + "jt";
+  }
+  if (abs >= 1000) return Math.round(abs / 1000) + "rb";
+  return String(abs);
+}
+
+// -- Analisis Bulanan View (Khusus Periode Berjalan Setelah Gajian) ------------
 function AnalisisBulananView(p) {
   var paydayDate = p.paydayDate || 28;
   var curP = getFinancialPeriod(new Date(), paydayDate);
 
-  var cycleMap = {};
-  cycleMap[curP.cycleKey] = curP;
-
-  (p.income || []).concat(p.expenses || []).forEach(function (tx) {
-    var rawDate = tx.tanggal || tx.date;
-    var pr = getFinancialPeriod(rawDate, paydayDate);
-    cycleMap[pr.cycleKey] = pr;
-  });
-
-  var curYearNum = new Date().getFullYear();
-  for (var yF = 0; yF <= 10; yF++) {
-    var targetY = curYearNum + yF;
-    for (var mF = 1; mF <= 12; mF++) {
-      var dTest = new Date(targetY, mF - 1, paydayDate > 1 ? paydayDate : 1);
-      var pGen = getFinancialPeriod(dTest, paydayDate);
-      cycleMap[pGen.cycleKey] = pGen;
-    }
-  }
-  var sortedKeys = Object.keys(cycleMap).sort(function (a, b) {
-    return b.localeCompare(a);
-  });
-
-  var yearOptions = [];
-  for (var yOpt = curYearNum - 2; yOpt <= curYearNum + 10; yOpt++) {
-    yearOptions.push(yOpt);
-  }
-
-  var _selYear = useState(curP.cycleYear || curYearNum);
-  var selYear = _selYear[0], setSelYear = _selYear[1];
-
-  var _selCycle = useState(curP.cycleKey);
-  var selCycle = _selCycle[0], setSelCycle = _selCycle[1];
-
-  var yearCycles = sortedKeys.filter(function (k) {
-    var info = cycleMap[k];
-    return info && info.cycleYear === selYear;
-  });
-  if (yearCycles.length === 0) {
-    yearCycles = sortedKeys.filter(function (k) { return k.startsWith(String(selYear)); });
-  }
-
-  function handleYearChange(newYear) {
-    setSelYear(newYear);
-    var matching = sortedKeys.filter(function (k) {
-      var info = cycleMap[k];
-      return info && info.cycleYear === newYear;
-    });
-    if (matching.length > 0) {
-      var currentMonth = (cycleMap[selCycle] ? cycleMap[selCycle].cycleMonth : 1);
-      var sameMonthCycle = matching.find(function (k) { return cycleMap[k] && cycleMap[k].cycleMonth === currentMonth; });
-      setSelCycle(sameMonthCycle || matching[matching.length - 1]);
-    }
-  }
-
-  var selP = cycleMap[selCycle] || curP;
+  // Fokus hanya pada periode setelah gajian yang sedang berjalan saat ini
   var mInc = (p.income || []).filter(function (i) {
-    return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === selCycle;
+    return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === curP.cycleKey;
   });
   var mExp = (p.expenses || []).filter(function (e) {
-    return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === selCycle;
+    return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === curP.cycleKey;
+  });
+
+  var mWithdrawals = (p.savings || []).filter(function (s) {
+    return isRealWithdrawal(s) && getFinancialPeriod(s.tanggal || s.date, paydayDate).cycleKey === curP.cycleKey;
   });
 
   var tInc = mInc.reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
   var tExp = mExp.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
-  var net = tInc - tExp;
-  var pctSpent = tInc > 0 ? Math.min(100, Math.round((tExp / tInc) * 100)) : tExp > 0 ? 100 : 0;
+  var tPenarikan = mWithdrawals.reduce(function (s, w) { return s + (w.nominal || 0); }, 0);
+  var net = tInc - tExp + tPenarikan;
+  var pctSpent = tInc > 0 ? Math.min(100, Math.round((tExp / tInc) * 100)) : (tExp > 0 ? 100 : 0);
 
   var tSav = (p.savings || []).filter(function (s) {
-    return s.tipe === "setoran" && getFinancialPeriod(s.tanggal || s.date, paydayDate).cycleKey === selCycle;
+    return s.tipe === "setoran" && getFinancialPeriod(s.tanggal || s.date, paydayDate).cycleKey === curP.cycleKey;
   }).reduce(function (a, s) { return a + (s.nominal || 0); }, 0);
 
+  // Rincian kategori siklus berjalan
   var catTotals = {};
   mExp.forEach(function (e) {
     var c = e.kategori || "Lainnya";
@@ -3362,233 +3326,363 @@ function AnalisisBulananView(p) {
     return { name: c, total: catTotals[c], pct: tExp > 0 ? Math.round((catTotals[c] / tExp) * 100) : 0 };
   }).sort(function (a, b) { return b.total - a.total; });
 
-  var maxBarVal = 0;
-  sortedKeys.forEach(function (k) {
-    var ki = (p.income || []).filter(function (i) { return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === k; }).reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
-    var ke = (p.expenses || []).filter(function (e) { return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === k; }).reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
-    if (ki > maxBarVal) maxBarVal = ki;
-    if (ke > maxBarVal) maxBarVal = ke;
+  // Deret pengeluaran harian sepanjang periode gajian berjalan (startDate -> endDate)
+  var dailyExpMap = {};
+  mExp.forEach(function (e) {
+    var dp = parseDateParts(e.tanggal || e.date);
+    var dk = dp.year + "-" + String(dp.month).padStart(2, "0") + "-" + String(dp.day).padStart(2, "0");
+    dailyExpMap[dk] = (dailyExpMap[dk] || 0) + (e.nominal || 0);
   });
 
-  var chartKeys = sortedKeys.slice(0, 6).reverse();
+  var dailySeries = [];
+  var cursor = new Date(curP.startDate.getFullYear(), curP.startDate.getMonth(), curP.startDate.getDate());
+  var endDayDate = new Date(curP.endDate.getFullYear(), curP.endDate.getMonth(), curP.endDate.getDate());
+  var nowObj = new Date();
+  var todayMid = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate());
+  var elapsedDays = 0;
+  var totalCycleDays = 0;
+  var maxDailyExp = 0;
+
+  while (cursor.getTime() <= endDayDate.getTime()) {
+    var dKey = cursor.getFullYear() + "-" + String(cursor.getMonth() + 1).padStart(2, "0") + "-" + String(cursor.getDate()).padStart(2, "0");
+    var amt = dailyExpMap[dKey] || 0;
+    if (amt > maxDailyExp) maxDailyExp = amt;
+    var isPastOrToday = cursor.getTime() <= todayMid.getTime();
+    if (isPastOrToday) elapsedDays += 1;
+    totalCycleDays += 1;
+    dailySeries.push({
+      key: dKey,
+      day: cursor.getDate(),
+      monthShort: (MONTH_NAMES[cursor.getMonth()] || "").slice(0, 3),
+      amount: amt,
+      isToday: cursor.getTime() === todayMid.getTime(),
+      isFuture: cursor.getTime() > todayMid.getTime()
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  var remainingDays = Math.max(0, totalCycleDays - elapsedDays);
+  var avgDailyExp = elapsedDays > 0 ? Math.round(tExp / elapsedDays) : 0;
+
+  // Data 4 batang keseimbangan periode ini
+  var balanceBars = [
+    { key: "inc", label: "Pemasukan", val: tInc, fill: "#CBE5D4", textCol: "#1E4631" },
+    { key: "exp", label: "Pengeluaran", val: tExp, fill: "#F4D4D4", textCol: "#6B2626" },
+    { key: "sav", label: "Tabungan", val: tSav, fill: "#D8E3F0", textCol: "#243B53" },
+    { key: "net", label: "Sisa Saldo", val: Math.max(0, net), rawVal: net, fill: "#F5E1A4", textCol: "#4A3810" }
+  ];
+  var maxBalanceVal = balanceBars.reduce(function (m, b) { return Math.max(m, b.val || 0); }, 0);
+
+  var balanceStatus = tInc === 0 && tExp === 0
+    ? { label: "Belum Ada Transaksi", cls: "notion-tag-gray" }
+    : net >= 0 && pctSpent <= 80
+    ? { label: "Seimbang & Aman", cls: "notion-tag-green" }
+    : net >= 0
+    ? { label: "Mendekati Batas", cls: "notion-tag-yellow" }
+    : { label: "Defisit Periode", cls: "notion-tag-red" };
 
   return React.createElement(
     "div",
     { className: "notion-page-canvas" },
-    // Page Icon removed
-    React.createElement("h1", { className: "notion-h1" }, "Analisis Bulanan"),
+    // 1. Header khusus periode berjalan setelah gajian
     React.createElement(
       "div",
-      { className: "notion-props-grid", style: { marginBottom: 32 } },
+      { className: "nb-dash-header" },
       React.createElement(
         "div",
-        { className: "notion-prop-row" },
-        React.createElement("span", { className: "notion-prop-label" }, "Tahun & Siklus"),
+        null,
+        React.createElement("h1", { className: "notion-h1" }, "Analisis Bulanan."),
         React.createElement(
-          "span",
-          { className: "notion-prop-value", style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
-          React.createElement(
-            "select",
-            {
-              value: selYear,
-              onChange: function (e) { handleYearChange(parseInt(e.target.value, 10)); },
-              style: {
-                padding: "4px 10px", borderRadius: 4,
-                border: "1px solid #E3E2E0", fontSize: 14,
-                fontWeight: 600,
-                color: "#37352F", background: "#FFFFFF",
-                cursor: "pointer", outline: "none",
-                fontFamily: "Inter, system-ui, sans-serif"
-              }
-            },
-            yearOptions.map(function (yr) {
-              return React.createElement("option", { key: yr, value: yr }, "Tahun " + yr);
-            })
-          ),
-          React.createElement(
-            "select",
-            {
-              value: selCycle,
-              onChange: function (e) { setSelCycle(e.target.value); },
-              style: {
-                padding: "4px 10px", borderRadius: 4,
-                border: "1px solid #E3E2E0", fontSize: 14,
-                color: "#37352F", background: "#FFFFFF",
-                cursor: "pointer", outline: "none",
-                fontFamily: "Inter, system-ui, sans-serif"
-              }
-            },
-            yearCycles.map(function (k) {
-              var info = cycleMap[k];
-              return React.createElement("option", { key: k, value: k }, info ? info.label : k);
-            })
-          )
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 } },
+          React.createElement("span", { className: "nb-cycle-badge" }, curP.label),
+          React.createElement("span", { className: "notion-tag " + balanceStatus.cls }, balanceStatus.label)
         )
       ),
       p.onUpdatePayday && React.createElement(
         "div",
-        { className: "notion-prop-row" },
-        React.createElement("span", { className: "notion-prop-label" }, "Tanggal Gajian"),
+        { style: { display: "flex", alignItems: "center", gap: 8 } },
+        React.createElement("span", { style: { fontSize: 12, fontWeight: 700, color: "#52525B" } }, "Tanggal Gajian:"),
         React.createElement(
-          "span",
-          { className: "notion-prop-value" },
-          React.createElement(
-            "select",
-            {
-              value: paydayDate,
-              onChange: function (e) { p.onUpdatePayday(parseInt(e.target.value, 10)); },
-              style: {
-                padding: "4px 10px", borderRadius: 4,
-                border: "1px solid #E3E2E0", fontSize: 14,
-                color: "#37352F", background: "#FFFFFF",
-                cursor: "pointer", outline: "none",
-                fontFamily: "Inter, system-ui, sans-serif"
-              }
-            },
-            Array.from({ length: 31 }, function (_, i) { return i + 1; }).map(function (d) {
-              return React.createElement("option", { key: d, value: d }, d === 1 ? "Tgl 1 (Kalender)" : "Tgl " + d);
-            })
-          )
+          "select",
+          {
+            value: paydayDate,
+            onChange: function (e) { p.onUpdatePayday(parseInt(e.target.value, 10)); },
+            style: { fontSize: 13, fontWeight: 600, padding: "6px 10px" }
+          },
+          Array.from({ length: 31 }, function (_, i) { return i + 1; }).map(function (d) {
+            return React.createElement("option", { key: d, value: d }, d === 1 ? "Tgl 1 (Kalender)" : "Tgl " + d);
+          })
         )
       )
     ),
 
+    // 2. 4 Kartu Metrik Soft Neo-Brutalism Folder-Tab
     React.createElement(
       "div",
-      { style: { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 32 } },
+      { className: "nb-bento-grid" },
       React.createElement(
         "div",
-        { style: { border: "1px solid #EDECE9", borderRadius: 6, padding: "16px 18px" } },
-        React.createElement("div", { style: { fontSize: 12, color: "#787774", marginBottom: 6 } }, "Pemasukan"),
-        React.createElement("div", { style: { fontSize: 24, fontWeight: 700, color: "#1C3829" } }, fmt(tInc))
-      ),
-      React.createElement(
-        "div",
-        { style: { border: "1px solid #EDECE9", borderRadius: 6, padding: "16px 18px" } },
-        React.createElement("div", { style: { fontSize: 12, color: "#787774", marginBottom: 6 } }, "Pengeluaran"),
-        React.createElement("div", { style: { fontSize: 24, fontWeight: 700, color: "#5D1715" } }, fmt(tExp))
-      ),
-      React.createElement(
-        "div",
-        { style: { border: "1px solid #EDECE9", borderRadius: 6, padding: "16px 18px" } },
-        React.createElement("div", { style: { fontSize: 12, color: "#787774", marginBottom: 6 } }, "Sisa"),
-        React.createElement("div", { style: { fontSize: 24, fontWeight: 700, color: net >= 0 ? "#1C3829" : "#5D1715" } }, fmt(net))
-      ),
-      React.createElement(
-        "div",
-        { style: { border: "1px solid #EDECE9", borderRadius: 6, padding: "16px 18px" } },
-        React.createElement("div", { style: { fontSize: 12, color: "#787774", marginBottom: 6 } }, "Tabungan"),
-        React.createElement("div", { style: { fontSize: 24, fontWeight: 700, color: "#183347" } }, fmt(tSav))
-      )
-    ),
-
-    React.createElement("h2", { className: "notion-h2" }, "Trend Pemasukan vs Pengeluaran"),
-
-    maxBarVal > 0 && React.createElement(
-      "div",
-      { style: { marginBottom: 32 } },
-      React.createElement(
-        "div",
-        { style: { display: "flex", gap: 16, marginBottom: 12, fontSize: 12, color: "#787774" } },
-        React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 4 } },
-          React.createElement("span", { style: { width: 10, height: 10, borderRadius: 2, background: "#4DAB9A", display: "inline-block" } }),
-          "Pemasukan"
-        ),
-        React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 4 } },
-          React.createElement("span", { style: { width: 10, height: 10, borderRadius: 2, background: "#E03E3E", display: "inline-block" } }),
-          "Pengeluaran"
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-sage" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-sage" }, "+"),
+          React.createElement(
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Pemasukan Periode Ini"),
+            React.createElement("div", { className: "nb-card-val", style: { color: window.darkMode ? "#6EE7B7" : "#1E4631" } }, "+" + fmt(tInc))
+          )
         )
       ),
       React.createElement(
         "div",
-        { style: { display: "flex", alignItems: "flex-end", gap: 8, height: 160, borderBottom: "1px solid #EDECE9", paddingBottom: 8 } },
-        chartKeys.map(function (k) {
-          var ki = (p.income || []).filter(function (i) { return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === k; }).reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
-          var ke = (p.expenses || []).filter(function (e) { return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === k; }).reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
-          var hInc = maxBarVal > 0 ? Math.max(2, (ki / maxBarVal) * 140) : 2;
-          var hExp = maxBarVal > 0 ? Math.max(2, (ke / maxBarVal) * 140) : 2;
-          var info = cycleMap[k];
-          var label = info ? info.monthName.substring(0, 3) : k;
-          return React.createElement(
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-rose" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-rose" }, "-"),
+          React.createElement(
             "div",
-            { key: k, style: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } },
+            { style: { flex: 1, minWidth: 0 } },
             React.createElement(
               "div",
-              { style: { display: "flex", gap: 3, alignItems: "flex-end", height: 140 } },
-              React.createElement("div", {
-                style: { width: 18, height: hInc, background: "#4DAB9A", borderRadius: "2px 2px 0 0" },
-                title: "Pemasukan: " + fmt(ki)
-              }),
-              React.createElement("div", {
-                style: { width: 18, height: hExp, background: "#E03E3E", borderRadius: "2px 2px 0 0" },
-                title: "Pengeluaran: " + fmt(ke)
-              })
+              { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 } },
+              React.createElement("span", { className: "nb-card-label" }, "Pengeluaran Periode Ini"),
+              React.createElement("span", { className: "notion-tag notion-tag-red", style: { fontSize: 11, padding: "1px 6px" } }, pctSpent + "%")
             ),
-            React.createElement("div", { style: { fontSize: 11, color: "#787774", marginTop: 4 } }, label)
-          );
-        })
-      )
-    ),
-
-    React.createElement("h2", { className: "notion-h2" }, "Rincian per Kategori"),
-
-    catList.length > 0
-      ? React.createElement(
+            React.createElement("div", { className: "nb-card-val", style: { color: window.darkMode ? "#FCA5A5" : "#6B2626" } }, "-" + fmt(tExp))
+          )
+        )
+      ),
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-butter" }),
+        React.createElement(
           "div",
-          { className: "notion-table-container" },
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-butter" }, "Rp"),
           React.createElement(
-            "table",
-            { className: "notion-table" },
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Sisa Saldo Periode"),
             React.createElement(
-              "thead",
-              null,
-              React.createElement(
-                "tr",
-                null,
-                React.createElement("th", null, "Kategori"),
-                React.createElement("th", { style: { textAlign: "right" } }, "Jumlah"),
-                React.createElement("th", { style: { textAlign: "right" } }, "Persentase"),
-                React.createElement("th", { style: { width: 160 } }, "")
-              )
+              "div",
+              { className: "nb-card-val", style: { color: net >= 0 ? (window.darkMode ? "#FDE68A" : "#18181B") : (window.darkMode ? "#FCA5A5" : "#6B2626") } },
+              (net < 0 ? "-" : "") + fmt(Math.abs(net))
             ),
-            React.createElement(
-              "tbody",
-              null,
-              catList.map(function (c) {
-                var cfg = getCat(c.name);
-                return React.createElement(
-                  "tr",
-                  { key: c.name },
-                  React.createElement("td", null,
-                    React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 6 } },
-                      React.createElement("span", null, cfg.emoji),
-                      c.name === "Fashion" ? "Pakaian" : c.name
-                    )
-                  ),
-                  React.createElement("td", { style: { textAlign: "right", fontWeight: 600, color: "#5D1715" } }, fmt(c.total)),
-                  React.createElement("td", { style: { textAlign: "right", color: "#787774" } }, c.pct + "%"),
-                  React.createElement("td", null,
-                    React.createElement(
-                      "div",
-                      { style: { display: "flex", alignItems: "center", gap: 6 } },
-                      React.createElement(
-                        "div",
-                        { style: { flex: 1, height: 6, background: "#EDECE9", borderRadius: 3, overflow: "hidden" } },
-                        React.createElement("div", { style: { height: "100%", width: c.pct + "%", background: "#E03E3E", borderRadius: 3 } })
-                      ),
-                      React.createElement("span", { style: { fontSize: 11, color: "#787774", minWidth: 32, textAlign: "right" } }, c.pct + "%")
-                    )
-                  )
-                );
-              })
+            tPenarikan > 0 && React.createElement(
+              "div",
+              { style: { fontSize: 11, color: "#1E4631", fontWeight: 600, marginTop: 2 } },
+              "Termasuk penarikan +" + fmt(tPenarikan)
             )
           )
         )
-      : React.createElement(
+      ),
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-mist" }),
+        React.createElement(
           "div",
-          { className: "notion-callout", style: { textAlign: "center", padding: 32, color: "#787774" } },
-          "Belum ada data pengeluaran pada siklus ini."
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-mist" }, "T"),
+          React.createElement(
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Setoran Tabungan Periode"),
+            React.createElement("div", { className: "nb-card-val", style: { color: window.darkMode ? "#93C5FD" : "#243B53" } }, fmt(tSav))
+          )
         )
+      )
+    ),
+
+    // 3. Dua Grafik Periode Berjalan (Soft Neo-Brutalism)
+    React.createElement(
+      "div",
+      { className: "nb-charts-grid" },
+      // Grafik Kiri: Keseimbangan Periode Ini
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-section-card", style: { marginTop: 18 } },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-butter" }),
+        React.createElement(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 14 } },
+          React.createElement("div", { className: "notion-h2", style: { borderBottom: "none", paddingBottom: 0, margin: 0 } }, "Keseimbangan Periode Ini"),
+          React.createElement("span", { className: "notion-tag notion-tag-yellow" }, curP.startDateStr + " - " + curP.endDateStr)
+        ),
+        React.createElement(
+          "div",
+          { className: "nb-chart-stage" },
+          balanceBars.map(function (b) {
+            var h = maxBalanceVal > 0 ? Math.max(b.val > 0 ? 14 : 4, Math.round((b.val / maxBalanceVal) * 126)) : 4;
+            var displayVal = b.rawVal !== undefined ? ((b.rawVal < 0 ? "-" : "") + fmtShortRp(b.rawVal)) : fmtShortRp(b.val);
+            return React.createElement(
+              "div",
+              { key: b.key, className: "nb-bar-col", title: b.label + ": " + fmt(b.rawVal !== undefined ? b.rawVal : b.val) },
+              React.createElement("div", { className: "nb-bar-val", style: { color: window.darkMode ? "#E4E4E7" : b.textCol } }, displayVal),
+              React.createElement("div", {
+                className: "nb-bar-rect anim-bar-rise",
+                style: { height: h, width: "100%", maxWidth: 46, background: b.fill }
+              }),
+              React.createElement("div", { className: "nb-bar-lbl" }, b.label)
+            );
+          })
+        ),
+        // Rasio Pemakaian Pemasukan
+        React.createElement(
+          "div",
+          { style: { marginTop: 14, paddingTop: 12, borderTop: "1.5px dashed #D6D1C7" } },
+          React.createElement(
+            "div",
+            { style: { display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700, marginBottom: 6 } },
+            React.createElement("span", null, "Pemakaian dari Pemasukan"),
+            React.createElement("span", null, pctSpent + "% terpakai")
+          ),
+          React.createElement(
+            "div",
+            { style: { width: "100%", height: 12, background: "#ECE8DF", border: "1.5px solid #27272A", borderRadius: 7, overflow: "hidden" } },
+            React.createElement("div", {
+              className: "anim-progress-fill",
+              style: {
+                height: "100%",
+                width: Math.min(100, pctSpent) + "%",
+                background: pctSpent > 85 ? "#F4D4D4" : pctSpent > 65 ? "#F5E1A4" : "#CBE5D4",
+                borderRadius: 5
+              }
+            })
+          )
+        )
+      ),
+
+      // Grafik Kanan: Pengeluaran Harian Periode Gajian Ini
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-section-card", style: { marginTop: 18 } },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-rose" }),
+        React.createElement(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 14 } },
+          React.createElement("div", { className: "notion-h2", style: { borderBottom: "none", paddingBottom: 0, margin: 0 } }, "Pengeluaran Harian Periode"),
+          React.createElement(
+            "div",
+            { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+            React.createElement("span", { className: "notion-tag notion-tag-gray" }, "Rata-rata " + fmt(avgDailyExp) + "/hr"),
+            React.createElement("span", { className: "notion-tag notion-tag-blue" }, remainingDays + " hr lagi gajian")
+          )
+        ),
+        React.createElement(
+          "div",
+          { className: "nb-daily-stage" },
+          dailySeries.map(function (d, idx) {
+            var h = maxDailyExp > 0 ? (d.amount > 0 ? Math.max(8, Math.round((d.amount / maxDailyExp) * 124)) : 3) : 3;
+            var showLabel = d.isToday || idx === 0 || idx === dailySeries.length - 1 || d.day === 1 || (idx % 5 === 0);
+            return React.createElement(
+              "div",
+              {
+                key: d.key,
+                className: "nb-daily-col",
+                title: d.day + " " + d.monthShort + ": " + fmt(d.amount)
+              },
+              React.createElement("div", {
+                className: "nb-daily-bar" + (d.amount > 0 ? " has-val" : "") + (d.isToday ? " is-today" : ""),
+                style: {
+                  height: h,
+                  opacity: d.isFuture && d.amount === 0 ? 0.35 : 1
+                }
+              }),
+              React.createElement(
+                "div",
+                { className: "nb-daily-lbl" + (d.isToday ? " is-today" : "") },
+                showLabel ? d.day : ""
+              )
+            );
+          })
+        ),
+        React.createElement(
+          "div",
+          { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: "#71717A", fontWeight: 600, marginTop: 8 } },
+          React.createElement("span", null, "Mulai: " + curP.startDateStr),
+          React.createElement("span", null, "Hari ke-" + elapsedDays + " dari " + totalCycleDays + " hari"),
+          React.createElement("span", null, "Akhir: " + curP.endDateStr)
+        )
+      )
+    ),
+
+    // 4. Rincian per Kategori Periode Ini
+    React.createElement(
+      "div",
+      { className: "nb-folder-card nb-section-card", style: { marginTop: 24, marginBottom: 24 } },
+      React.createElement("div", { className: "nb-folder-tab nb-tab-stone" }),
+      React.createElement(
+        "div",
+        { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 8 } },
+        React.createElement("div", { className: "notion-h2", style: { borderBottom: "none", paddingBottom: 0, margin: 0 } }, "Rincian per Kategori"),
+        React.createElement("span", { className: "notion-tag notion-tag-gray" }, catList.length + " kategori aktif")
+      ),
+      catList.length > 0
+        ? React.createElement(
+            "div",
+            { className: "notion-table-container" },
+            React.createElement(
+              "table",
+              { className: "notion-table" },
+              React.createElement(
+                "thead",
+                null,
+                React.createElement(
+                  "tr",
+                  null,
+                  React.createElement("th", null, "Kategori"),
+                  React.createElement("th", { style: { textAlign: "right" } }, "Jumlah"),
+                  React.createElement("th", { style: { textAlign: "right" } }, "Persentase"),
+                  React.createElement("th", { style: { width: 170 } }, "Proporsi")
+                )
+              ),
+              React.createElement(
+                "tbody",
+                null,
+                catList.map(function (c) {
+                  var cfg = getCat(c.name);
+                  return React.createElement(
+                    "tr",
+                    { key: c.name },
+                    React.createElement("td", null,
+                      React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 6, fontWeight: 600 } },
+                        React.createElement("span", null, cfg.emoji),
+                        c.name === "Fashion" ? "Pakaian" : c.name
+                      )
+                    ),
+                    React.createElement("td", { style: { textAlign: "right", fontWeight: 700, color: window.darkMode ? "#FCA5A5" : "#6B2626" } }, fmt(c.total)),
+                    React.createElement("td", { style: { textAlign: "right", fontWeight: 600 } }, c.pct + "%"),
+                    React.createElement("td", null,
+                      React.createElement(
+                        "div",
+                        { style: { display: "flex", alignItems: "center", gap: 8 } },
+                        React.createElement(
+                          "div",
+                          { style: { flex: 1, height: 9, background: "#ECE8DF", border: "1.5px solid #27272A", borderRadius: 6, overflow: "hidden" } },
+                          React.createElement("div", { className: "anim-progress-fill", style: { height: "100%", width: c.pct + "%", background: "#E8B4B4", borderRadius: 4 } })
+                        ),
+                        React.createElement("span", { style: { fontSize: 11, fontWeight: 700, minWidth: 32, textAlign: "right" } }, c.pct + "%")
+                      )
+                    )
+                  );
+                })
+              )
+            )
+          )
+        : React.createElement(
+            "div",
+            { style: { textAlign: "center", padding: 28, color: "#71717A", fontSize: 13 } },
+            "Belum ada data pengeluaran pada periode siklus saat ini."
+          )
+    )
   );
 }
 function AnalisisTahunanView(p) {
@@ -3621,6 +3715,7 @@ function AnalisisTahunanView(p) {
   var MONTH_NAMES = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
   var cycleBreakdown = [];
   var maxVal = 0;
+  var activeMonthsCount = 0;
   for (var m = 1; m <= 12; m++) {
     var cKey = selYear + "-" + String(m).padStart(2, "0");
     var mInc = yInc.filter(function (i) { return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === cKey; });
@@ -3628,6 +3723,7 @@ function AnalisisTahunanView(p) {
     var totI = mInc.reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
     var totE = mExp.reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
     var diff = totI - totE;
+    if (totI > 0 || totE > 0) activeMonthsCount += 1;
     if (totI > maxVal) maxVal = totI;
     if (totE > maxVal) maxVal = totE;
     cycleBreakdown.push({
@@ -3641,158 +3737,238 @@ function AnalisisTahunanView(p) {
     });
   }
 
+  var avgMonthlyExp = activeMonthsCount > 0 ? Math.round(tExp / activeMonthsCount) : 0;
+
   return React.createElement(
     "div",
     { className: "notion-page-canvas" },
-    // Page Icon removed
-    React.createElement("h1", { className: "notion-h1" }, "Analisis Tahunan"),
     React.createElement(
       "div",
-      { className: "notion-props-grid", style: { marginBottom: 32 } },
+      { className: "nb-dash-header" },
       React.createElement(
         "div",
-        { className: "notion-prop-row" },
-        React.createElement("span", { className: "notion-prop-label" }, "Tahun"),
+        null,
+        React.createElement("h1", { className: "notion-h1" }, "Analisis Tahunan."),
         React.createElement(
-          "span",
-          { className: "notion-prop-value" },
+          "div",
+          { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" } },
+          React.createElement("span", { className: "nb-cycle-badge" }, "Rekap 12 Siklus Gajian Tgl " + paydayDate),
+          React.createElement("span", { className: "notion-tag notion-tag-gray" }, activeMonthsCount + " siklus terisi")
+        )
+      ),
+      React.createElement(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 8 } },
+        React.createElement("span", { style: { fontSize: 12, fontWeight: 700, color: "#52525B" } }, "Tahun:"),
+        React.createElement(
+          "select",
+          {
+            value: selYear,
+            onChange: function (e) { setSelYear(parseInt(e.target.value, 10)); },
+            style: { fontSize: 13, fontWeight: 700, padding: "6px 12px" }
+          },
+          availYears.map(function (y) {
+            return React.createElement("option", { key: y, value: y }, "Tahun " + y);
+          })
+        )
+      )
+    ),
+
+    // 4 Folder-Tab Cards
+    React.createElement(
+      "div",
+      { className: "nb-bento-grid" },
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-sage" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-sage" }, "+"),
           React.createElement(
-            "select",
-            {
-              value: selYear,
-              onChange: function (e) { setSelYear(parseInt(e.target.value, 10)); },
-              style: {
-                padding: "4px 10px", borderRadius: 4,
-                border: "1px solid #E3E2E0", fontSize: 14,
-                color: "#37352F", background: "#FFFFFF",
-                cursor: "pointer", outline: "none",
-                fontFamily: "Inter, system-ui, sans-serif"
-              }
-            },
-            availYears.map(function (y) {
-              return React.createElement("option", { key: y, value: y }, "Tahun " + y);
-            })
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Total Pemasukan " + selYear),
+            React.createElement("div", { className: "nb-card-val", style: { color: window.darkMode ? "#6EE7B7" : "#1E4631" } }, "+" + fmt(tInc))
           )
         )
       ),
       React.createElement(
         "div",
-        { className: "notion-prop-row" },
-        React.createElement("span", { className: "notion-prop-label" }, "Pemasukan"),
-        React.createElement("span", { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-green" }, fmt(tInc))
-        )
-      ),
-      React.createElement(
-        "div",
-        { className: "notion-prop-row" },
-        React.createElement("span", { className: "notion-prop-label" }, "Pengeluaran"),
-        React.createElement("span", { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag notion-tag-red" }, fmt(tExp))
-        )
-      ),
-      React.createElement(
-        "div",
-        { className: "notion-prop-row" },
-        React.createElement("span", { className: "notion-prop-label" }, "Selisih"),
-        React.createElement("span", { className: "notion-prop-value" },
-          React.createElement("span", { className: "notion-tag " + (net >= 0 ? "notion-tag-green" : "notion-tag-red") }, (net >= 0 ? "+" : "") + fmt(net))
-        )
-      )
-    ),
-
-    React.createElement("h2", { className: "notion-h2" }, "Grafik 12 Siklus Bulanan"),
-
-    maxVal > 0 && React.createElement(
-      "div",
-      { style: { marginBottom: 32 } },
-      React.createElement(
-        "div",
-        { style: { display: "flex", gap: 16, marginBottom: 12, fontSize: 12, color: "#787774" } },
-        React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 4 } },
-          React.createElement("span", { style: { width: 10, height: 10, borderRadius: 2, background: "#4DAB9A", display: "inline-block" } }),
-          "Pemasukan"
-        ),
-        React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 4 } },
-          React.createElement("span", { style: { width: 10, height: 10, borderRadius: 2, background: "#E03E3E", display: "inline-block" } }),
-          "Pengeluaran"
-        )
-      ),
-      React.createElement(
-        "div",
-        { style: { display: "flex", alignItems: "flex-end", gap: 6, height: 160, borderBottom: "1px solid #EDECE9", paddingBottom: 8 } },
-        cycleBreakdown.map(function (c) {
-          var hInc = maxVal > 0 ? Math.max(2, (c.inc / maxVal) * 140) : 2;
-          var hExp = maxVal > 0 ? Math.max(2, (c.exp / maxVal) * 140) : 2;
-          var shortName = c.monthName.substring(0, 3);
-          return React.createElement(
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-rose" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-rose" }, "-"),
+          React.createElement(
             "div",
-            { key: c.month, style: { flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 } },
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Total Pengeluaran " + selYear),
+            React.createElement("div", { className: "nb-card-val", style: { color: window.darkMode ? "#FCA5A5" : "#6B2626" } }, "-" + fmt(tExp))
+          )
+        )
+      ),
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-butter" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-butter" }, "Rp"),
+          React.createElement(
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Selisih Bersih"),
             React.createElement(
               "div",
-              { style: { display: "flex", gap: 2, alignItems: "flex-end", height: 140 } },
-              React.createElement("div", {
-                style: { width: 14, height: hInc, background: "#4DAB9A", borderRadius: "2px 2px 0 0" },
-                title: c.monthName + " Masuk: " + fmt(c.inc)
-              }),
-              React.createElement("div", {
-                style: { width: 14, height: hExp, background: "#E03E3E", borderRadius: "2px 2px 0 0" },
-                title: c.monthName + " Keluar: " + fmt(c.exp)
-              })
-            ),
-            React.createElement("div", { style: { fontSize: 10, color: "#787774", marginTop: 4 } }, shortName)
-          );
-        })
+              { className: "nb-card-val", style: { color: net >= 0 ? (window.darkMode ? "#6EE7B7" : "#1E4631") : (window.darkMode ? "#FCA5A5" : "#6B2626") } },
+              (net >= 0 ? "+" : "-") + fmt(Math.abs(net))
+            )
+          )
+        )
+      ),
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-mist" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-mist" }, "~"),
+          React.createElement(
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Rata-rata Keluar / Siklus"),
+            React.createElement("div", { className: "nb-card-val", style: { color: window.darkMode ? "#93C5FD" : "#243B53" } }, fmt(avgMonthlyExp))
+          )
+        )
       )
     ),
 
-    React.createElement("h2", { className: "notion-h2" }, "Rincian 12 Bulan"),
-
+    // Grafik 12 Siklus Bulanan (Soft Neo-Brutalism)
     React.createElement(
       "div",
-      { className: "notion-table-container" },
+      { className: "nb-folder-card nb-section-card", style: { marginTop: 24, marginBottom: 24 } },
+      React.createElement("div", { className: "nb-folder-tab nb-tab-mist" }),
       React.createElement(
-        "table",
-        { className: "notion-table" },
+        "div",
+        { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 14 } },
+        React.createElement("div", { className: "notion-h2", style: { borderBottom: "none", paddingBottom: 0, margin: 0 } }, "Grafik 12 Siklus Bulanan"),
         React.createElement(
-          "thead",
-          null,
-          React.createElement(
-            "tr",
-            null,
-            React.createElement("th", null, "Bulan"),
-            React.createElement("th", { style: { textAlign: "right" } }, "Pemasukan"),
-            React.createElement("th", { style: { textAlign: "right" } }, "Pengeluaran"),
-            React.createElement("th", { style: { textAlign: "right" } }, "Selisih")
+          "div",
+          { style: { display: "flex", gap: 12, fontSize: 12, fontWeight: 600 } },
+          React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 6 } },
+            React.createElement("span", { style: { width: 12, height: 12, borderRadius: 3, background: "#CBE5D4", border: "1.5px solid #27272A", display: "inline-block" } }),
+            "Pemasukan"
+          ),
+          React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 6 } },
+            React.createElement("span", { style: { width: 12, height: 12, borderRadius: 3, background: "#F4D4D4", border: "1.5px solid #27272A", display: "inline-block" } }),
+            "Pengeluaran"
           )
-        ),
+        )
+      ),
+      maxVal > 0
+        ? React.createElement(
+            "div",
+            { className: "nb-annual-stage" },
+            cycleBreakdown.map(function (c) {
+              var hInc = c.inc > 0 ? Math.max(8, Math.round((c.inc / maxVal) * 140)) : 3;
+              var hExp = c.exp > 0 ? Math.max(8, Math.round((c.exp / maxVal) * 140)) : 3;
+              var shortName = c.monthName.substring(0, 3);
+              var isCur = c.key === curP.cycleKey;
+              return React.createElement(
+                "div",
+                {
+                  key: c.month,
+                  className: "nb-annual-col",
+                  title: c.monthName + " " + selYear + " | Masuk: " + fmt(c.inc) + " | Keluar: " + fmt(c.exp)
+                },
+                React.createElement(
+                  "div",
+                  { className: "nb-annual-bars" },
+                  React.createElement("div", {
+                    className: "nb-bar-rect anim-bar-rise",
+                    style: { width: 15, height: hInc, background: "#CBE5D4", opacity: c.inc > 0 ? 1 : 0.35 }
+                  }),
+                  React.createElement("div", {
+                    className: "nb-bar-rect anim-bar-rise",
+                    style: { width: 15, height: hExp, background: "#F4D4D4", opacity: c.exp > 0 ? 1 : 0.35 }
+                  })
+                ),
+                React.createElement(
+                  "div",
+                  { className: "nb-annual-lbl" + (isCur ? " is-cur" : "") },
+                  shortName
+                )
+              );
+            })
+          )
+        : React.createElement(
+            "div",
+            { style: { textAlign: "center", padding: 28, color: "#71717A", fontSize: 13 } },
+            "Belum ada transaksi di Tahun " + selYear + " untuk ditampilkan pada grafik."
+          )
+    ),
+
+    // Rincian 12 Bulan Table
+    React.createElement(
+      "div",
+      { className: "nb-folder-card nb-section-card", style: { marginTop: 24, marginBottom: 24 } },
+      React.createElement("div", { className: "nb-folder-tab nb-tab-stone" }),
+      React.createElement("div", { className: "notion-h2", style: { borderBottom: "none", paddingBottom: 0, marginBottom: 12 } }, "Rincian 12 Bulan"),
+      React.createElement(
+        "div",
+        { className: "notion-table-container" },
         React.createElement(
-          "tbody",
-          null,
-          cycleBreakdown.map(function (c) {
-            return React.createElement(
+          "table",
+          { className: "notion-table" },
+          React.createElement(
+            "thead",
+            null,
+            React.createElement(
               "tr",
-              { key: c.month },
-              React.createElement("td", { style: { fontWeight: 500 } }, c.monthName),
-              React.createElement("td", { style: { textAlign: "right", color: c.inc > 0 ? "#1C3829" : "#787774" } }, c.inc > 0 ? fmt(c.inc) : "-"),
-              React.createElement("td", { style: { textAlign: "right", color: c.exp > 0 ? "#5D1715" : "#787774" } }, c.exp > 0 ? fmt(c.exp) : "-"),
+              null,
+              React.createElement("th", null, "Bulan"),
+              React.createElement("th", { style: { textAlign: "right" } }, "Pemasukan"),
+              React.createElement("th", { style: { textAlign: "right" } }, "Pengeluaran"),
+              React.createElement("th", { style: { textAlign: "right" } }, "Selisih")
+            )
+          ),
+          React.createElement(
+            "tbody",
+            null,
+            cycleBreakdown.map(function (c) {
+              var isCur = c.key === curP.cycleKey;
+              return React.createElement(
+                "tr",
+                { key: c.month, style: isCur ? { background: window.darkMode ? "rgba(253,230,138,0.08)" : "#FAF5E4" } : undefined },
+                React.createElement("td", { style: { fontWeight: isCur ? 700 : 500 } },
+                  c.monthName,
+                  isCur && React.createElement("span", { className: "notion-tag notion-tag-yellow", style: { marginLeft: 8, fontSize: 10, padding: "1px 6px" } }, "Saat ini")
+                ),
+                React.createElement("td", { style: { textAlign: "right", fontWeight: 600, color: c.inc > 0 ? (window.darkMode ? "#6EE7B7" : "#1E4631") : "#71717A" } }, c.inc > 0 ? fmt(c.inc) : "-"),
+                React.createElement("td", { style: { textAlign: "right", fontWeight: 600, color: c.exp > 0 ? (window.darkMode ? "#FCA5A5" : "#6B2626") : "#71717A" } }, c.exp > 0 ? fmt(c.exp) : "-"),
+                React.createElement(
+                  "td",
+                  { style: { textAlign: "right", fontWeight: 700, color: c.net > 0 ? (window.darkMode ? "#6EE7B7" : "#1E4631") : c.net < 0 ? (window.darkMode ? "#FCA5A5" : "#6B2626") : "#71717A" } },
+                  (c.net > 0 ? "+" : "") + (c.inc === 0 && c.exp === 0 ? "-" : fmt(c.net))
+                )
+              );
+            }),
+            React.createElement(
+              "tr",
+              { style: { borderTop: "2px solid #27272A", fontWeight: 800, background: window.darkMode ? "#27272A" : "#F4F0E6" } },
+              React.createElement("td", null, "Total"),
+              React.createElement("td", { style: { textAlign: "right", color: window.darkMode ? "#6EE7B7" : "#1E4631" } }, fmt(tInc)),
+              React.createElement("td", { style: { textAlign: "right", color: window.darkMode ? "#FCA5A5" : "#6B2626" } }, fmt(tExp)),
               React.createElement(
                 "td",
-                { style: { textAlign: "right", fontWeight: 600, color: c.net > 0 ? "#1C3829" : c.net < 0 ? "#5D1715" : "#787774" } },
-                (c.net > 0 ? "+" : "") + (c.inc === 0 && c.exp === 0 ? "-" : fmt(c.net))
+                { style: { textAlign: "right", color: net >= 0 ? (window.darkMode ? "#6EE7B7" : "#1E4631") : (window.darkMode ? "#FCA5A5" : "#6B2626") } },
+                (net >= 0 ? "+" : "") + fmt(net)
               )
-            );
-          }),
-          React.createElement(
-            "tr",
-            { style: { borderTop: "2px solid #37352F", fontWeight: 700 } },
-            React.createElement("td", null, "Total"),
-            React.createElement("td", { style: { textAlign: "right", color: "#1C3829" } }, fmt(tInc)),
-            React.createElement("td", { style: { textAlign: "right", color: "#5D1715" } }, fmt(tExp)),
-            React.createElement(
-              "td",
-              { style: { textAlign: "right", color: net >= 0 ? "#1C3829" : "#5D1715" } },
-              (net >= 0 ? "+" : "") + fmt(net)
             )
           )
         )
@@ -4845,14 +5021,14 @@ function CicilanView(p) {
                   ),
                   React.createElement(
                     "div",
-                    { style: { width: "100%", height: 6, background: "#EDECE9", borderRadius: 3, overflow: "hidden" } },
+                    { style: { width: "100%", height: 8, background: "#ECE8DF", border: "1.5px solid #27272A", borderRadius: 6, overflow: "hidden" } },
                     React.createElement("div", {
                       className: "anim-progress-fill",
                       style: {
                         width: pct + "%",
                         height: "100%",
-                        background: isLunas ? "#34D399" : "#0284C7",
-                        borderRadius: 3,
+                        background: isLunas ? "#CBE5D4" : "#B8CDE3",
+                        borderRadius: 4,
                         transition: "width 0.25s ease"
                       }
                     })
@@ -6174,7 +6350,7 @@ function App() {
         if (view === "kalender-harian") return React.createElement(KalenderPengeluaranView, { key: "view-kph", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onEdit: function (item) { setEditExp(item); setSEF(true); }, onSave: saveExpense });
         if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", savings: savings, paydayDate: paydayDate, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); } });
         if (view === "cicilan") return React.createElement(CicilanView, { key: "view-ccl", income: income, expenses: expenses, paydayDate: paydayDate, onSaveExpense: saveExpense, showToast: tk.show });
-        if (view === "analisis-bulanan") return React.createElement(AnalisisBulananView, { key: "view-amb", expenses: expenses, income: income, paydayDate: paydayDate, onUpdatePayday: updatePaydayDate });
+        if (view === "analisis-bulanan") return React.createElement(AnalisisBulananView, { key: "view-amb", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onUpdatePayday: updatePaydayDate });
         if (view === "analisis-tahunan") return React.createElement(AnalisisTahunanView, { key: "view-amt", expenses: expenses, income: income, paydayDate: paydayDate });
         if (view === "zakat") return React.createElement(ZakatView, { key: "view-zkt", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onSaveExpense: saveExpense, showToast: tk.show });
         return null;
