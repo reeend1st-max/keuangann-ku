@@ -6,31 +6,32 @@ var useState = React.useState;
 var useEffect = React.useEffect;
 var useCallback = React.useCallback;
 
-// -- Theme Design Tokens (Light & Dark Fintech Palette) ----------------------
+// -- Theme Design Tokens (Soft Neo-Brutalism Light & Dark Palette) -----------
 var LIGHT_THEME = {
-  bg: "#FFFFFF",
-  surface: "#FFFFFF",
+  bg: "#FAF8F2",
+  surface: "#FFFDF8",
   card: "#FFFFFF",
-  panel: "#F7F6F3",
-  border: "#EDECE9",
-  sidebar: "#F7F7F5",
-  sidebarText: "#37352F",
-  sidebarSub: "#787774",
-  teal: "#2383E2",
-  tealDim: "#D3E5EF",
-  sage: "#1C3829",
-  sageDim: "#DBEDDB",
-  coral: "#5D1715",
-  coralDim: "#FFE2DD",
-  amber: "#402C1B",
-  amberDim: "#FDECC8",
-  sky: "#2383E2",
-  skyDim: "#D3E5EF",
-  violet: "#6940A5",
-  violetDim: "#EDE9FE",
-  text: "#37352F",
-  textSub: "#787774",
-  textDim: "#9B9B9B",
+  panel: "#F4F0E6",
+  border: "#D4CFC2",
+  ink: "#27272A",
+  sidebar: "#FFFDF8",
+  sidebarText: "#27272A",
+  sidebarSub: "#6B6860",
+  teal: "#2B5B84",
+  tealDim: "#DCE6F2",
+  sage: "#1E4631",
+  sageDim: "#D8EDE0",
+  coral: "#6B2626",
+  coralDim: "#F6D9D9",
+  amber: "#4A3810",
+  amberDim: "#F5E1A4",
+  sky: "#2B5B84",
+  skyDim: "#DCE6F2",
+  violet: "#4B3B6B",
+  violetDim: "#E6E0F4",
+  text: "#18181B",
+  textSub: "#52525B",
+  textDim: "#71717A",
   inputBg: "#FFFFFF"
 };
 
@@ -832,10 +833,10 @@ function Modal(p) {
   if (!p.open) return null;
   return React.createElement(
     "div",
-    { className: "anim-modal-backdrop", style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9000, padding: 16 } },
+    { className: "anim-modal-backdrop", style: { position: "fixed", inset: 0, background: "rgba(24,24,27,0.55)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9000, padding: 16 } },
     React.createElement(
       "div",
-      { className: "anim-modal-card", style: { background: T.card, border: "1px solid " + T.border, borderRadius: 8, width: p.width || 440, maxWidth: "100%", padding: 24, boxShadow: "0 25px 50px -12px rgba(0,0,0,0.5)" } },
+      { className: "anim-modal-card nb-modal-card", style: { background: T.card, border: "2px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), borderRadius: 14, width: p.width || 440, maxWidth: "100%", padding: 24, boxShadow: window.darkMode ? "0 20px 40px rgba(0,0,0,0.6)" : "6px 6px 0px #27272A" } },
       React.createElement(
         "div",
         { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid " + T.border } },
@@ -909,10 +910,10 @@ function AuthScreen(p) {
 
   return React.createElement(
     "div",
-    { style: { background: T.bg, width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" } },
+    { className: "nb-auth-bg", style: { background: T.bg, width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" } },
     React.createElement(
       "div",
-      { style: { width: 400, maxWidth: "90vw", background: T.card, borderRadius: 8, padding: "36px 32px", border: "1px solid " + T.border, boxShadow: "0 24px 80px rgba(0,0,0,0.5)" } },
+      { className: "nb-auth-card", style: { width: 400, maxWidth: "90vw", background: T.card, borderRadius: 14, padding: "36px 32px", border: "2px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), boxShadow: window.darkMode ? "6px 6px 0px #09090B" : "6px 6px 0px #27272A" } },
       React.createElement(
         "div",
         { style: { textAlign: "center", marginBottom: 24 } },
@@ -922,9 +923,9 @@ function AuthScreen(p) {
       ),
       React.createElement(
         "div",
-        { style: { display: "flex", background: T.panel, borderRadius: 10, padding: 3, marginBottom: 20, border: "1px solid " + T.border } },
-        React.createElement("button", { onClick: function () { setMode("login"); setErr(""); }, style: { flex: 1, padding: "8px", borderRadius: 8, border: "none", background: !isUp ? T.tealDim : "transparent", color: !isUp ? T.teal : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Masuk"),
-        React.createElement("button", { onClick: function () { setMode("signup"); setErr(""); }, style: { flex: 1, padding: "8px", borderRadius: 8, border: "none", background: isUp ? T.tealDim : "transparent", color: isUp ? T.teal : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Daftar")
+        { style: { display: "flex", background: T.panel, borderRadius: 10, padding: 4, marginBottom: 20, border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), gap: 4 } },
+        React.createElement("button", { onClick: function () { setMode("login"); setErr(""); }, style: { flex: 1, padding: "8px", borderRadius: 7, border: !isUp ? ("1.5px solid " + (window.darkMode ? "#52525B" : "#27272A")) : "1.5px solid transparent", background: !isUp ? (window.darkMode ? "#2E2E35" : "#F5E1A4") : "transparent", color: !isUp ? T.text : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Masuk"),
+        React.createElement("button", { onClick: function () { setMode("signup"); setErr(""); }, style: { flex: 1, padding: "8px", borderRadius: 7, border: isUp ? ("1.5px solid " + (window.darkMode ? "#52525B" : "#27272A")) : "1.5px solid transparent", background: isUp ? (window.darkMode ? "#2E2E35" : "#F5E1A4") : "transparent", color: isUp ? T.text : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Daftar")
       ),
       React.createElement(
         "form",
@@ -933,7 +934,7 @@ function AuthScreen(p) {
         React.createElement(DInput, { label: isUp ? "Username" : "Email atau Username", value: username, onChange: setUsername, placeholder: isUp ? "Pilih username kamu" : "Masukkan Email atau Username", autoFocus: !isUp }),
         React.createElement(DInput, { label: "Password", value: password, onChange: setPassword, type: "password", placeholder: "Minimal 6 karakter" }),
       err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600 } }, err),
-        React.createElement("button", { type: "submit", disabled: loading, style: { marginTop: 6, background: "linear-gradient(135deg," + T.teal + ",#00b882)", color: "#0A0E17", border: "none", padding: 12, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: loading ? "wait" : "pointer" } }, loading ? "Memproses..." : isUp ? "Buat Akun  " : "Masuk  "),
+        React.createElement("button", { type: "submit", disabled: loading, className: "nb-btn", style: { marginTop: 6, background: "#F5E1A4", color: "#18181B", border: "2px solid #27272A", boxShadow: "3px 3px 0px #27272A", padding: 12, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: loading ? "wait" : "pointer" } }, loading ? "Memproses..." : isUp ? "Buat Akun  " : "Masuk  "),
         React.createElement(
           "button",
           {
@@ -945,7 +946,7 @@ function AuthScreen(p) {
                 p.onAuth(res.user);
               });
             },
-            style: { background: "transparent", border: "1px solid " + T.border, color: T.textSub, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", marginTop: 4 }
+            style: { background: "transparent", border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), color: T.textSub, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", marginTop: 4 }
           },
           "Masuk Tanpa Akun (Mode Tamu / Offline)"
         )
@@ -2341,7 +2342,8 @@ function TagihanMendatangWidget(p) {
 
   return React.createElement(
     "div",
-    { className: "lg-section-card", style: { marginTop: 20, marginBottom: 20 } },
+    { className: "nb-section-card nb-folder-card", style: { marginTop: 26, marginBottom: 20 } },
+    React.createElement("div", { className: "nb-folder-tab nb-tab-stone" }),
     React.createElement(
       "div",
       { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 10 } },
@@ -2525,26 +2527,21 @@ function DashboardView(p) {
   return React.createElement(
     "div",
     { className: "notion-page-canvas" },
-    // 1. Notion Page Icon & Title
-    React.createElement("div", { className: "notion-page-icon" }, ""),
-    React.createElement("h1", { className: "notion-h1" }, "Ringkasan " + curPeriod.monthName),
-
-    // 2. Notion Properties Block
+    // 1. Header & Quick Action Strip (Soft Neo-Brutalism)
     React.createElement(
       "div",
-      { className: "notion-props-grid" },
-      // Property: Siklus
+      { className: "nb-dash-header" },
       React.createElement(
         "div",
-        { className: "notion-prop-row" },
-        React.createElement("div", { className: "notion-prop-label" }, "Siklus"),
+        null,
+        React.createElement("h1", { className: "notion-h1" }, "Ringkasan " + curPeriod.monthName + "."),
         React.createElement(
           "div",
-          { className: "notion-prop-value" },
-          React.createElement("span", { style: { fontWeight: 500, color: "#37352F" } }, "Siklus " + curPeriod.monthName + " (Gajian Tgl " + paydayDate + ")"),
+          { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 } },
+          React.createElement("span", { className: "nb-cycle-badge" }, "Siklus " + curPeriod.monthName + " (Gajian Tgl " + paydayDate + ")"),
           React.createElement(
             "div",
-            { style: { display: "inline-flex", gap: 4, marginLeft: 8 } },
+            { className: "nb-tab-group" },
             React.createElement(
               "button",
               {
@@ -2563,96 +2560,143 @@ function DashboardView(p) {
             )
           )
         )
-      )
-    ),
-
-    // 2B. Three Light Grey Gradient Metric Cards (Layer 2)
-    React.createElement(
-      "div",
-      { className: "lg-metric-grid" },
-      React.createElement(
-        "div",
-        { className: "lg-metric-card" },
-        React.createElement("div", { style: { fontSize: 12, fontWeight: 500, color: "#6B7280", marginBottom: 6 } }, "Pemasukan"),
-        React.createElement("div", { style: { fontSize: 22, fontWeight: 700, color: "#255840", letterSpacing: "-0.02em" } }, "+" + fmt(tInc))
       ),
       React.createElement(
         "div",
-        { className: "lg-metric-card" },
+        { className: "nb-quick-actions" },
         React.createElement(
-          "div",
-          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 } },
-          React.createElement("span", { style: { fontSize: 12, fontWeight: 500, color: "#6B7280" } }, "Pengeluaran"),
-          React.createElement("span", { style: { fontSize: 11, fontWeight: 600, color: "#374151", background: "linear-gradient(135deg, #EFF1F5, #D9DFE8)", border: "1px solid #CFD6E1", borderRadius: 6, padding: "1px 7px" } }, pct + "%")
+          "button",
+          { className: "nb-btn nb-btn-rose", onClick: p.onAddExpense },
+          "+ Catat Keluar"
         ),
-        React.createElement("div", { style: { fontSize: 22, fontWeight: 700, color: "#863434", letterSpacing: "-0.02em" } }, "-" + fmt(tExp))
-      ),
-      React.createElement(
-        "div",
-        { className: "lg-metric-card" },
-        React.createElement("div", { style: { fontSize: 12, fontWeight: 500, color: "#6B7280", marginBottom: 6 } }, "Tabungan"),
-        React.createElement("div", { style: { fontSize: 22, fontWeight: 700, color: "#1F2937", letterSpacing: "-0.02em" } }, fmt(saldoTab))
+        React.createElement(
+          "button",
+          { className: "nb-btn nb-btn-sage", onClick: p.onAddIncome },
+          "+ Masuk"
+        ),
+        React.createElement(
+          "button",
+          {
+            className: "nb-btn nb-btn-butter",
+            onClick: function () { if (p.onAddSaving) p.onAddSaving("setoran"); }
+          },
+          "+ Nabung"
+        )
       )
     ),
 
-    // 3. Light Grey Platinum Hero Card (Sisa Saldo Bersih + Action Buttons)
+    // 2. Soft Folder-Tab Bento Grid (4 Key Metrics)
     React.createElement(
       "div",
-      { className: "lg-hero-card" },
-      React.createElement("div", { style: { fontSize: 13, fontWeight: 500, color: "#4B5563", marginBottom: 4 } }, "Sisa saldo bersih"),
+      { className: "nb-bento-grid" },
+      // Card 1: Sisa Saldo Bersih
       React.createElement(
         "div",
-        { style: { display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 14 } },
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-butter" }),
         React.createElement(
           "div",
-          null,
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-butter" }, "Rp"),
           React.createElement(
             "div",
-            { style: { fontSize: 32, fontWeight: 800, color: "#111827", letterSpacing: "-0.02em" } },
-            (saldo < 0 ? "-" : "") + fmt(Math.abs(saldo))
-          ),
-          tPenarikan > 0 && React.createElement(
-            "div",
-            { style: { fontSize: 12, color: "#255840", fontWeight: 500, marginTop: 4 } },
-            "Termasuk penarikan tabungan +" + fmt(tPenarikan)
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Sisa saldo bersih"),
+            React.createElement(
+              "div",
+              { className: "nb-card-val-lg" },
+              (saldo < 0 ? "-" : "") + fmt(Math.abs(saldo))
+            ),
+            tPenarikan > 0 && React.createElement(
+              "div",
+              { style: { fontSize: 11, color: "#1E4631", fontWeight: 600, marginTop: 3 } },
+              "Termasuk penarikan +" + fmt(tPenarikan)
+            )
           )
-        ),
+        )
+      ),
+      // Card 2: Pemasukan
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-sage" }),
         React.createElement(
           "div",
-          { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-sage" }, "+"),
           React.createElement(
-            "button",
-            { className: "lg-hero-btn", onClick: p.onAddExpense },
-            "+ Catat Keluar"
-          ),
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Pemasukan"),
+            React.createElement(
+              "div",
+              { className: "nb-card-val", style: { color: window.darkMode ? "#6EE7B7" : "#1E4631" } },
+              "+" + fmt(tInc)
+            )
+          )
+        )
+      ),
+      // Card 3: Pengeluaran
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-rose" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-rose" }, "-"),
           React.createElement(
-            "button",
-            { className: "lg-hero-btn", onClick: p.onAddIncome },
-            "+ Masuk"
-          ),
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement(
+              "div",
+              { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 } },
+              React.createElement("span", { className: "nb-card-label" }, "Pengeluaran"),
+              React.createElement("span", { className: "notion-tag notion-tag-red", style: { fontSize: 11, padding: "1px 6px" } }, pct + "%")
+            ),
+            React.createElement(
+              "div",
+              { className: "nb-card-val", style: { color: window.darkMode ? "#FCA5A5" : "#6B2626" } },
+              "-" + fmt(tExp)
+            )
+          )
+        )
+      ),
+      // Card 4: Tabungan
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-metric-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-mist" }),
+        React.createElement(
+          "div",
+          { className: "nb-card-row" },
+          React.createElement("div", { className: "nb-icon-box nb-tab-mist" }, "T"),
           React.createElement(
-            "button",
-            {
-              className: "lg-hero-btn",
-              onClick: function () { if (p.onAddSaving) p.onAddSaving("setoran"); }
-            },
-            "Nabung"
+            "div",
+            { style: { flex: 1, minWidth: 0 } },
+            React.createElement("div", { className: "nb-card-label" }, "Tabungan"),
+            React.createElement(
+              "div",
+              { className: "nb-card-val", style: { color: window.darkMode ? "#93C5FD" : "#243B53" } },
+              fmt(saldoTab)
+            )
           )
         )
       )
     ),
 
-    // 4. Tagihan Mendatang Widget (Database Table)
+    // 3. Tagihan Mendatang Widget (Database Table)
     React.createElement(TagihanMendatangWidget, {
       onSaveExpense: p.onSaveExpense,
       showToast: p.showToast,
       onNavigate: p.onNavigate
     }),
 
-    // 5. Aktivitas Transaksi Terkini (Database Table)
+    // 4. Aktivitas Transaksi Terkini (Database Table)
     React.createElement(
       "div",
-      { className: "lg-section-card", style: { marginTop: 20, marginBottom: 24 } },
+      { className: "nb-section-card nb-folder-card", style: { marginTop: 26, marginBottom: 24 } },
+      React.createElement("div", { className: "nb-folder-tab nb-tab-mist" }),
       React.createElement(
         "div",
         { className: "notion-h2", style: { marginBottom: 10 } },
@@ -5017,8 +5061,8 @@ function NotionSidebar(p) {
       style: {
         width: 240,
         height: "100%",
-        background: "linear-gradient(175deg, #FFFFFF 0%, #F1F3F7 55%, #E3E7EF 100%)",
-        borderRight: "1px solid #D5DCE6",
+        background: "#FFFDF8",
+        borderRight: "2px solid #27272A",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
@@ -5090,12 +5134,13 @@ function NotionSidebar(p) {
                 alignItems: "center",
                 gap: 8,
                 padding: "7px 10px",
-                borderRadius: 8,
-                border: active ? (p.isDark ? "1px solid #383838" : "1px solid #BEC6D3") : "1px solid transparent",
-                background: active ? (p.isDark ? "#2E2E2E" : "linear-gradient(90deg, #CFD6E1 0%, #E7EBF2 100%)") : "transparent",
-                color: active ? (p.isDark ? "#FFFFFF" : "#111827") : (p.isDark ? "#A3A3A3" : "#4B5563"),
+                borderRadius: 9,
+                border: active ? (p.isDark ? "1.5px solid #52525B" : "2px solid #27272A") : "2px solid transparent",
+                background: active ? (p.isDark ? "#2E2E2E" : "#F5E1A4") : "transparent",
+                boxShadow: active ? (p.isDark ? "none" : "2.5px 2.5px 0px #27272A") : "none",
+                color: active ? (p.isDark ? "#FFFFFF" : "#18181B") : (p.isDark ? "#A3A3A3" : "#52525B"),
                 fontSize: 14,
-                fontWeight: active ? 600 : 400,
+                fontWeight: active ? 700 : 500,
                 cursor: "pointer",
                 textAlign: "left",
                 width: "100%",
@@ -5111,7 +5156,7 @@ function NotionSidebar(p) {
     // Bottom: Settings & Profile
     React.createElement(
       "div",
-      { style: { borderTop: "1px solid #D5DCE6", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6, background: "transparent" } },
+      { style: { borderTop: "2px solid #27272A", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6, background: "transparent" } },
       // Controls Panel (Clean Notion Setting Rows)
       React.createElement(
         "div",
