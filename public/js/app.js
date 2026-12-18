@@ -917,12 +917,27 @@ function AuthScreen(p) {
   var _u = useState(""), username = _u[0], setUsername = _u[1];
   var _pw = useState(""), password = _pw[0], setPassword = _pw[1];
   var _err = useState(""), err = _err[0], setErr = _err[1];
+  var _msg = useState(""), msg = _msg[0], setMsg = _msg[1];
   var _ld = useState(false), loading = _ld[0], setLoading = _ld[1];
 
   function submit(e) {
     if (e) e.preventDefault();
     setErr("");
+    setMsg("");
     setLoading(true);
+
+    if (mode === "forgot") {
+      window.Api.resetPasswordEmail(email)
+        .then(function () {
+          setLoading(false);
+          setMsg("Tautan reset password sudah dikirim ke " + email.trim().toLowerCase() + ". Silakan cek kotak masuk atau folder Spam.");
+        })
+        .catch(function (error) {
+          setLoading(false);
+          setErr(error.message);
+        });
+      return;
+    }
 
     if (mode === "signup") {
       window.Api.register(email, username, password)
@@ -948,6 +963,7 @@ function AuthScreen(p) {
   }
 
   var isUp = mode === "signup";
+  var isForgot = mode === "forgot";
 
   return React.createElement(
     "div",
@@ -960,37 +976,62 @@ function AuthScreen(p) {
         { style: { textAlign: "center", marginBottom: 24 } },
         React.createElement("div", { style: { display: "flex", justifyContent: "center", marginBottom: 12 } }, React.createElement(SmartWalletLogo, { size: 48 })),
         React.createElement("h1", { style: { margin: 0, fontSize: 24, fontWeight: 900, color: T.text } }, "KeuanganKu"),
-        React.createElement("p", { style: { margin: "4px 0 0", fontSize: 13, color: T.textSub } }, "Personal Finance Tracker")
+        React.createElement("p", { style: { margin: "4px 0 0", fontSize: 13, color: T.textSub } }, isForgot ? "Reset Password Akun" : "Personal Finance Tracker")
       ),
-      React.createElement(
+      !isForgot && React.createElement(
         "div",
         { style: { display: "flex", background: T.panel, borderRadius: 10, padding: 4, marginBottom: 20, border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), gap: 4 } },
-        React.createElement("button", { onClick: function () { setMode("login"); setErr(""); }, style: { flex: 1, padding: "8px", borderRadius: 7, border: !isUp ? ("1.5px solid " + (window.darkMode ? "#52525B" : "#27272A")) : "1.5px solid transparent", background: !isUp ? (window.darkMode ? "#2E2E35" : "#F5E1A4") : "transparent", color: !isUp ? T.text : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Masuk"),
-        React.createElement("button", { onClick: function () { setMode("signup"); setErr(""); }, style: { flex: 1, padding: "8px", borderRadius: 7, border: isUp ? ("1.5px solid " + (window.darkMode ? "#52525B" : "#27272A")) : "1.5px solid transparent", background: isUp ? (window.darkMode ? "#2E2E35" : "#F5E1A4") : "transparent", color: isUp ? T.text : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Daftar")
+        React.createElement("button", { onClick: function () { setMode("login"); setErr(""); setMsg(""); }, style: { flex: 1, padding: "8px", borderRadius: 7, border: !isUp ? ("1.5px solid " + (window.darkMode ? "#52525B" : "#27272A")) : "1.5px solid transparent", background: !isUp ? (window.darkMode ? "#2E2E35" : "#F5E1A4") : "transparent", color: !isUp ? T.text : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Masuk"),
+        React.createElement("button", { onClick: function () { setMode("signup"); setErr(""); setMsg(""); }, style: { flex: 1, padding: "8px", borderRadius: 7, border: isUp ? ("1.5px solid " + (window.darkMode ? "#52525B" : "#27272A")) : "1.5px solid transparent", background: isUp ? (window.darkMode ? "#2E2E35" : "#F5E1A4") : "transparent", color: isUp ? T.text : T.textSub, fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Daftar")
       ),
       React.createElement(
         "form",
         { onSubmit: submit, style: { display: "flex", flexDirection: "column", gap: 14 } },
-        isUp && React.createElement(DInput, { label: "Email", value: email, onChange: setEmail, placeholder: "contoh@gmail.com", type: "email", autoFocus: true }),
-        React.createElement(DInput, { label: isUp ? "Username" : "Email atau Username", value: username, onChange: setUsername, placeholder: isUp ? "Pilih username kamu" : "Masukkan Email atau Username", autoFocus: !isUp }),
-        React.createElement(DInput, { label: "Password", value: password, onChange: setPassword, type: "password", placeholder: "Minimal 6 karakter" }),
-      err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600 } }, err),
-        React.createElement("button", { type: "submit", disabled: loading, className: "nb-btn", style: { marginTop: 6, background: "#F5E1A4", color: "#18181B", border: "2px solid #27272A", boxShadow: "3px 3px 0px #27272A", padding: 12, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: loading ? "wait" : "pointer" } }, loading ? "Memproses..." : isUp ? "Buat Akun  " : "Masuk  "),
-        React.createElement(
-          "button",
-          {
-            type: "button",
-            onClick: function () {
-              setLoading(true);
-              window.Api.loginGuest().then(function (res) {
-                setLoading(false);
-                p.onAuth(res.user);
-              });
+        isForgot && React.createElement("p", { style: { margin: 0, fontSize: 13, color: T.textSub, lineHeight: 1.55 } }, "Masukkan alamat email asli yang terdaftar. Kami akan mengirim tautan untuk membuat password baru."),
+        (isUp || isForgot) && React.createElement(DInput, { label: isForgot ? "Email Terdaftar" : "Email", value: email, onChange: setEmail, placeholder: "contoh@gmail.com", type: "email", autoFocus: true }),
+        !isForgot && React.createElement(DInput, { label: isUp ? "Username" : "Email atau Username", value: username, onChange: setUsername, placeholder: isUp ? "Pilih username kamu" : "Masukkan Email atau Username", autoFocus: !isUp }),
+        !isForgot && React.createElement(DInput, { label: "Password", value: password, onChange: setPassword, type: "password", placeholder: "Minimal 6 karakter" }),
+        !isUp && !isForgot && React.createElement(
+          "div",
+          { style: { display: "flex", justifyContent: "flex-end", marginTop: -6 } },
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: function () { setMode("forgot"); setErr(""); setMsg(""); },
+              style: { background: "transparent", border: "none", color: T.textSub, fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0, textDecoration: "underline" }
             },
-            style: { background: "transparent", border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), color: T.textSub, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", marginTop: 4 }
-          },
-          "Masuk Tanpa Akun (Mode Tamu / Offline)"
-        )
+            "Lupa password?"
+          )
+        ),
+        err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600, lineHeight: 1.45 } }, err),
+        msg && React.createElement("div", { style: { color: "#166534", background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: 8, padding: "10px 12px", fontSize: 12, fontWeight: 600, lineHeight: 1.5 } }, msg),
+        React.createElement("button", { type: "submit", disabled: loading, className: "nb-btn", style: { marginTop: 6, background: "#F5E1A4", color: "#18181B", border: "2px solid #27272A", boxShadow: "3px 3px 0px #27272A", padding: 12, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: loading ? "wait" : "pointer" } }, loading ? "Memproses..." : isForgot ? "Kirim Tautan Reset" : isUp ? "Buat Akun  " : "Masuk  "),
+        isForgot
+          ? React.createElement(
+              "button",
+              {
+                type: "button",
+                onClick: function () { setMode("login"); setErr(""); setMsg(""); },
+                style: { background: "transparent", border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), color: T.textSub, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", marginTop: 4 }
+              },
+              "Kembali ke Masuk"
+            )
+          : React.createElement(
+              "button",
+              {
+                type: "button",
+                onClick: function () {
+                  setLoading(true);
+                  window.Api.loginGuest().then(function (res) {
+                    setLoading(false);
+                    p.onAuth(res.user);
+                  });
+                },
+                style: { background: "transparent", border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), color: T.textSub, padding: "10px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", marginTop: 4 }
+              },
+              "Masuk Tanpa Akun (Mode Tamu / Offline)"
+            )
       )
     )
   );
@@ -1025,6 +1066,66 @@ function NameOnboardingModal(p) {
     React.createElement(DInput, { label: "Nama Lengkap / Nama Akun", value: name, onChange: setName, placeholder: "Contoh: Rendi / Rendi Prasetyo", autoFocus: true }),
       err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600 } }, err),
     React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", marginTop: 20 } }, React.createElement(Btn, { color: T.teal, onClick: submit, disabled: loading }, loading ? "Menyimpan..." : "Simpan & Lanjutkan  "))
+  );
+}
+
+// -- Change / Recovery Password Modal -----------------------------------------
+function ChangePasswordModal(p) {
+  var _pw = useState(""), newPw = _pw[0], setNewPw = _pw[1];
+  var _cpw = useState(""), confirmPw = _cpw[0], setConfirmPw = _cpw[1];
+  var _err = useState(""), err = _err[0], setErr = _err[1];
+  var _ld = useState(false), loading = _ld[0], setLoading = _ld[1];
+
+  useEffect(function () {
+    if (p.open) {
+      setNewPw("");
+      setConfirmPw("");
+      setErr("");
+    }
+  }, [p.open]);
+
+  if (!p.open) return null;
+
+  function submit(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    setErr("");
+    if (String(newPw || "").length < 6) {
+      return setErr("Password baru minimal 6 karakter.");
+    }
+    if (newPw !== confirmPw) {
+      return setErr("Konfirmasi password tidak sama.");
+    }
+    setLoading(true);
+    window.Api.updatePassword(newPw)
+      .then(function () {
+        setLoading(false);
+        setNewPw("");
+        setConfirmPw("");
+        if (p.onSuccess) p.onSuccess();
+      })
+      .catch(function (error) {
+        setLoading(false);
+        setErr(error.message || "Gagal memperbarui password.");
+      });
+  }
+
+  return React.createElement(
+    Modal,
+    { open: p.open, onClose: p.isRecovery ? undefined : p.onClose, title: p.isRecovery ? "Buat Password Baru" : "Ganti Password", width: 420 },
+    React.createElement(
+      "form",
+      { onSubmit: submit, style: { display: "flex", flexDirection: "column", gap: 14 } },
+      React.createElement("p", { style: { fontSize: 13, color: T.textSub, lineHeight: 1.55, margin: 0 } }, p.isRecovery ? "Tautan pemulihan terverifikasi. Silakan masukkan password baru untuk akun Anda." : "Masukkan password baru minimal 6 karakter untuk memperbarui keamanan akun Anda."),
+      React.createElement(DInput, { label: "Password Baru", value: newPw, onChange: setNewPw, type: "password", placeholder: "Minimal 6 karakter", autoFocus: true }),
+      React.createElement(DInput, { label: "Konfirmasi Password Baru", value: confirmPw, onChange: setConfirmPw, type: "password", placeholder: "Ulangi password baru" }),
+      err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600 } }, err),
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 } },
+        !p.isRecovery && React.createElement(Btn, { onClick: p.onClose, ghost: true }, "Batal"),
+        React.createElement(Btn, { color: T.teal, onClick: submit, disabled: loading }, loading ? "Menyimpan..." : "Simpan Password")
+      )
+    )
   );
 }
 
@@ -5675,6 +5776,16 @@ function NotionSidebar(p) {
           },
           React.createElement("span", null, "Repeat Order"),
           React.createElement("span", { style: { fontWeight: 600 } }, " Buka")
+        ),
+        !(p.user && (p.user.id === "guest_demo" || String(p.user.id).indexOf("user_") === 0)) && React.createElement(
+          "button",
+          {
+            className: "notion-action-btn",
+            onClick: p.onOpenChangePassword,
+            style: { width: "100%", justifyContent: "space-between", padding: "6px 8px", fontSize: 12 }
+          },
+          React.createElement("span", null, "Ganti Password"),
+          React.createElement("span", { style: { fontWeight: 600 } }, " Ubah")
         )
       ),
 
@@ -6402,6 +6513,8 @@ function App() {
   var _thm = useState(function () { return !!window.darkMode; }), isDark = _thm[0], setIsDark = _thm[1];
   var _sro = useState(false), showRepeatModal = _sro[0], setShowRepeatModal = _sro[1];
   var _sbo = useState(false), sidebarOpen = _sbo[0], setSidebarOpen = _sbo[1];
+  var _scpm = useState(false), showChangePwModal = _scpm[0], setShowChangePwModal = _scpm[1];
+  var _ipr = useState(false), isPasswordRecovery = _ipr[0], setIsPasswordRecovery = _ipr[1];
   var _pdd = useState(function () {
     try {
       var saved = localStorage.getItem("keuangan_payday_date");
@@ -6444,12 +6557,41 @@ function App() {
   }, []);
 
   useEffect(function () {
+    var hasRecoveryHash = typeof window !== "undefined" && window.location && window.location.hash && window.location.hash.indexOf("type=recovery") >= 0;
+    if (hasRecoveryHash) {
+      setIsPasswordRecovery(true);
+      setShowChangePwModal(true);
+    }
+
+    var sub = null;
+    if (window.Api && window.Api.onAuthStateChange) {
+      sub = window.Api.onAuthStateChange(function (event, session) {
+        if (event === "PASSWORD_RECOVERY") {
+          setIsPasswordRecovery(true);
+          setShowChangePwModal(true);
+          if (session && session.user) {
+            var ru = session.user;
+            var rmeta = ru.user_metadata || {};
+            var runame = rmeta.username || (ru.email ? ru.email.split("@")[0] : "user");
+            setUser({ id: ru.id, username: runame, name: rmeta.name || "", email: ru.email });
+            setCheckingSession(false);
+          }
+        }
+      });
+    }
+
     window.Api.getSession().then(function (u) {
       if (u) setUser(u);
       setCheckingSession(false);
     }).catch(function () {
       setCheckingSession(false);
     });
+
+    return function () {
+      if (sub && typeof sub.unsubscribe === "function") {
+        try { sub.unsubscribe(); } catch (e) {}
+      }
+    };
   }, []);
 
   // Force document body background to match theme tokens directly in DOM
@@ -6618,6 +6760,7 @@ function App() {
         }
       },
       onOpenRepeat: function () { setShowRepeatModal(true); },
+      onOpenChangePassword: function () { setIsPasswordRecovery(false); setShowChangePwModal(true); },
       syncStatus: syncStatus
     }),
     // Workspace Document Main Area
@@ -6673,6 +6816,20 @@ function App() {
     React.createElement(RepeatOrderModal, { key: "modal-rpt", open: showRepeatModal, onClose: function () { setShowRepeatModal(false); }, onSaveExpense: saveExpense, onOpenAddExpense: function () { setEditExp(null); setSEF(true); } }),
     React.createElement(ConfirmModal, { key: "modal-del", open: !!deleteTarget, label: deleteTarget ? deleteTarget.label : "", message: "Yakin ingin menghapus transaksi ini? Data tidak bisa dikembalikan.", onConfirm: confirmDelete, onCancel: function () { setDT(null); } }),
     React.createElement(NameOnboardingModal, { key: "modal-name", open: user && (!user.name || !user.name.trim()), onSave: function (u) { setUser(u); tk.show("Nama akun berhasil disimpan!"); } }),
+    React.createElement(ChangePasswordModal, {
+      key: "modal-chgpw",
+      open: showChangePwModal,
+      isRecovery: isPasswordRecovery,
+      onClose: function () { setShowChangePwModal(false); setIsPasswordRecovery(false); },
+      onSuccess: function () {
+        setShowChangePwModal(false);
+        setIsPasswordRecovery(false);
+        if (typeof window !== "undefined" && window.history && window.history.replaceState && window.location.hash && window.location.hash.indexOf("access_token") >= 0) {
+          try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
+        }
+        tk.show("Password berhasil diperbarui!", "success");
+      }
+    }),
     React.createElement(Toast, { key: "toast-msg", toast: tk.toast })
   );
 }
