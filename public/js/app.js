@@ -1949,7 +1949,34 @@ function TabunganView(p) {
                     React.createElement(
                       "td",
                       null,
-                      React.createElement("span", { className: "notion-tag notion-tag-blue" }, item.lokasi || "KROM")
+                      p.onQuickChangeLoc
+                        ? React.createElement(
+                            "select",
+                            {
+                              value: item.lokasi || "KROM",
+                              onChange: function (e) {
+                                var nextLoc = e.target.value;
+                                if (nextLoc && nextLoc !== (item.lokasi || "KROM")) {
+                                  p.onQuickChangeLoc(item, nextLoc);
+                                }
+                              },
+                              title: "Ubah lokasi rekening secara permanen",
+                              style: {
+                                fontSize: 12,
+                                fontWeight: 700,
+                                padding: "3px 8px",
+                                borderRadius: 7,
+                                border: "1.5px solid #27272A",
+                                background: window.darkMode ? "#233245" : "#DCE6F2",
+                                color: window.darkMode ? "#93C5FD" : "#243B53",
+                                cursor: "pointer"
+                              }
+                            },
+                            ALL_LOCS.map(function (loc) {
+                              return React.createElement("option", { key: loc, value: loc }, loc);
+                            })
+                          )
+                        : React.createElement("span", { className: "notion-tag notion-tag-blue" }, item.lokasi || "KROM")
                     ),
                     React.createElement("td", { style: { color: "#787774" } }, item.catatan || "-"),
                     React.createElement(
@@ -6469,10 +6496,14 @@ function App() {
       var catLower = (saved.kategori || "").toLowerCase();
       var reqLower = (saved.keperluan || "").toLowerCase();
       if (catLower.indexOf("tabungan") >= 0 || catLower.indexOf("investasi") >= 0 || reqLower.indexOf("tabungan") >= 0) {
+        var autoId = "sav_auto_" + saved.id;
+        var savedLocMap = (window.Api && window.Api._getSavingLocMap) ? window.Api._getSavingLocMap() : {};
+        var existingAutoLoc = (window.Api && window.Api._extractLocStr) ? window.Api._extractLocStr(savedLocMap[autoId]) : "";
+        var targetAutoLoc = existingAutoLoc || "KROM";
         var autoSav = {
-          id: "sav_auto_" + saved.id,
+          id: autoId,
           tipe: "setoran",
-          lokasi: "KROM",
+          lokasi: targetAutoLoc,
           tanggal: saved.tanggal,
           nominal: saved.nominal,
           catatan: "Otomatis dari Pengeluaran: " + saved.keperluan + (saved.memo_detail ? (" (" + saved.memo_detail.replace(/\n/g, ", ") + ")") : "")
@@ -6481,7 +6512,7 @@ function App() {
           setSavings(function (p) {
             return p.some(function (s) { return s.id === savedSav.id; }) ? p.map(function (s) { return s.id === savedSav.id ? savedSav : s; }) : [savedSav].concat(p);
           });
-          tk.show(" Pengeluaran Tabungan otomatis dicatat ke Tabel Tabungan (KROM)!", "success");
+          tk.show(" Pengeluaran Tabungan otomatis dicatat ke Tabel Tabungan (" + targetAutoLoc + ")!", "success");
         }).catch(function () {});
       }
     }).catch(function (e) { tk.show(e.message || "Gagal menyimpan pengeluaran.", "error"); });
@@ -6620,7 +6651,13 @@ function App() {
         if (view === "pemasukan") return React.createElement(PemasukanView, { key: "view-inc", income: income, paydayDate: paydayDate, onAdd: function () { setEditInc(null); setSIF(true); }, onEdit: function (item) { setEditInc(item); setSIF(true); }, onDelete: function (id) { setDT({ type: "income", id: id }); } });
         if (view === "pengeluaran") return React.createElement(PengeluaranView, { key: "view-exp", expenses: expenses, paydayDate: paydayDate, onAdd: function () { setEditExp(null); setSEF(true); }, onEdit: function (item) { setEditExp(item); setSEF(true); }, onDelete: function (id, item) { var lbl = item ? (item.keperluan + " (" + fmt(item.nominal) + ")") : ""; setDT({ type: "expense", id: id, label: lbl }); }, onOpenRepeat: function () { setShowRepeatModal(true); } });
         if (view === "kalender-harian") return React.createElement(KalenderPengeluaranView, { key: "view-kph", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onEdit: function (item) { setEditExp(item); setSEF(true); }, onSave: saveExpense, onAddExpense: function () { setEditExp(null); setSEF(true); } });
-        if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", savings: savings, paydayDate: paydayDate, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); } });
+        if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", savings: savings, paydayDate: paydayDate, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); }, onQuickChangeLoc: function (item, nextLoc) {
+          var updatedItem = Object.assign({}, item, { lokasi: nextLoc });
+          window.Api.saveSaving(updatedItem).then(function (saved) {
+            setSavings(function (prev) { return prev.map(function (s) { return s.id === saved.id ? saved : s; }); });
+            tk.show("Lokasi rekening dipindahkan permanen ke " + nextLoc + "!", "success");
+          }).catch(function (e) { tk.show(e.message || "Gagal memindahkan lokasi rekening.", "error"); });
+        } });
         if (view === "cicilan") return React.createElement(CicilanView, { key: "view-ccl", income: income, expenses: expenses, paydayDate: paydayDate, onSaveExpense: saveExpense, showToast: tk.show });
         if (view === "analisis-bulanan") return React.createElement(AnalisisBulananView, { key: "view-amb", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onUpdatePayday: updatePaydayDate });
         if (view === "analisis-tahunan") return React.createElement(AnalisisTahunanView, { key: "view-amt", expenses: expenses, income: income, paydayDate: paydayDate });
