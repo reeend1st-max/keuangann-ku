@@ -1821,6 +1821,103 @@ function SavingForm(p) {
   );
 }
 
+// -- Saving Goal Modal ---------------------------------------------------------
+function SavingGoalModal(p) {
+  var _nm = useState(""), nama = _nm[0], setNama = _nm[1];
+  var _tg = useState(""), target = _tg[0], setTarget = _tg[1];
+  var _md = useState("rekening"), mode = _md[0], setMode = _md[1];
+  var _lc = useState("KROM"), lokasi = _lc[0], setLokasi = _lc[1];
+  var _tk = useState(""), terkumpul = _tk[0], setTerkumpul = _tk[1];
+  var _dl = useState(""), deadline = _dl[0], setDeadline = _dl[1];
+  var _err = useState(""), err = _err[0], setErr = _err[1];
+
+  useEffect(function () {
+    if (p.open) {
+      var init = p.initial;
+      setNama(init ? (init.nama || "") : "");
+      setTarget(init && init.target ? formatRupiahInput(String(init.target)) : "");
+      setMode(init && init.mode ? init.mode : "rekening");
+      setLokasi(init && init.lokasi ? init.lokasi : "KROM");
+      setTerkumpul(init && init.terkumpul ? formatRupiahInput(String(init.terkumpul)) : "");
+      setDeadline(init ? (init.deadline || "") : "");
+      setErr("");
+    }
+  }, [p.open, p.initial]);
+
+  if (!p.open) return null;
+
+  function save() {
+    var cleanName = (nama || "").trim();
+    var targetNum = parseRupiahInput(target);
+    var savedNum = parseRupiahInput(terkumpul);
+    if (!cleanName) return setErr("Nama target wajib diisi.");
+    if (!targetNum || targetNum <= 0) return setErr("Nominal target harus lebih dari 0.");
+    setErr("");
+    var goal = {
+      id: p.initial && p.initial.id ? p.initial.id : ("goal_" + Date.now()),
+      nama: cleanName,
+      target: targetNum,
+      mode: mode,
+      lokasi: lokasi,
+      terkumpul: mode === "manual" ? Math.max(0, savedNum || 0) : 0,
+      deadline: deadline || "",
+      createdAt: p.initial && p.initial.createdAt ? p.initial.createdAt : new Date().toISOString()
+    };
+    p.onSave(goal);
+  }
+
+  return React.createElement(
+    Modal,
+    { open: p.open, onClose: p.onClose, title: p.initial ? "Edit Target Tabungan" : "Target Tabungan Baru", width: 460 },
+    React.createElement(
+      "div",
+      { style: { display: "flex", flexDirection: "column", gap: 12 } },
+      React.createElement(DInput, { label: "Nama Target", value: nama, onChange: setNama, placeholder: "Contoh: Dana Darurat, Liburan, Servis Motor...", autoFocus: true }),
+      React.createElement(DInput, { label: "Nominal Target (Rp)", value: target, onChange: function (v) { setTarget(formatRupiahInput(v)); }, placeholder: "0" }),
+      React.createElement(
+        "div",
+        null,
+        React.createElement("div", { style: { fontSize: 11, fontWeight: 700, color: T.textSub, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 6 } }, "Sumber Progres"),
+        React.createElement(
+          "div",
+          { style: { display: "flex", gap: 8 } },
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: function () { setMode("rekening"); },
+              className: mode === "rekening" ? "nb-btn nb-btn-butter" : "notion-action-btn",
+              style: { flex: 1, padding: "8px 10px", fontSize: 12, fontWeight: 700, borderRadius: 8, border: mode === "rekening" ? "1.5px solid #27272A" : "1px solid #EDECE9", cursor: "pointer" }
+            },
+            "Ikuti Saldo Rekening"
+          ),
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              onClick: function () { setMode("manual"); },
+              className: mode === "manual" ? "nb-btn nb-btn-butter" : "notion-action-btn",
+              style: { flex: 1, padding: "8px 10px", fontSize: 12, fontWeight: 700, borderRadius: 8, border: mode === "manual" ? "1.5px solid #27272A" : "1px solid #EDECE9", cursor: "pointer" }
+            },
+            "Input Manual"
+          )
+        )
+      ),
+      mode === "rekening"
+        ? React.createElement(DSelect, { label: "Hubungkan ke Rekening", value: lokasi, onChange: setLokasi, options: ["SEMUA", "KROM", "JAGO", "BIBIT", "BCA", "SEABANK", "Lainnya"] })
+        : React.createElement(DInput, { label: "Sudah Terkumpul Saat Ini (Rp)", value: terkumpul, onChange: function (v) { setTerkumpul(formatRupiahInput(v)); }, placeholder: "0" }),
+      React.createElement(DDatePicker, { label: "Tanggal Target (Opsional)", value: deadline, onChange: setDeadline }),
+      err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600 } }, err),
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 8, paddingTop: 14, borderTop: "1px solid " + T.border } },
+        React.createElement(Btn, { outline: true, color: T.textSub, onClick: p.onClose }, "Batal"),
+        React.createElement(Btn, { color: T.teal, onClick: save }, p.initial ? "Simpan Perubahan" : "Simpan Target")
+      )
+    )
+  );
+}
+
 // -- Tabungan View -------------------------------------------------------------
 function TabunganView(p) {
   var setoran = (p.savings || []).filter(function (s) { return s.tipe === "setoran"; });
@@ -1832,6 +1929,58 @@ function TabunganView(p) {
   var _fTipe = useState("Semua"), fTipe = _fTipe[0], setFTipe = _fTipe[1];
   var _fLoc = useState("Semua"), fLoc = _fLoc[0], setFLoc = _fLoc[1];
   var _search = useState(""), search = _search[0], setSearch = _search[1];
+  var _goals = useState([]), goals = _goals[0], setGoals = _goals[1];
+  var _sgm = useState(false), showGoalModal = _sgm[0], setShowGoalModal = _sgm[1];
+  var _eg = useState(null), editingGoal = _eg[0], setEditingGoal = _eg[1];
+
+  useEffect(function () {
+    if (window.Api && window.Api.getSavingGoals) {
+      window.Api.getSavingGoals().then(function (list) {
+        if (Array.isArray(list)) setGoals(list);
+      }).catch(function () {});
+    }
+  }, []);
+
+  function persistGoals(next) {
+    setGoals(next);
+    if (window.Api && window.Api.saveSavingGoals) {
+      window.Api.saveSavingGoals(next).catch(function () {});
+    }
+  }
+
+  function handleSaveGoal(goal) {
+    var exists = goals.some(function (g) { return g.id === goal.id; });
+    var next = exists
+      ? goals.map(function (g) { return g.id === goal.id ? goal : g; })
+      : [goal].concat(goals);
+    persistGoals(next);
+    setShowGoalModal(false);
+    setEditingGoal(null);
+    if (p.showToast) p.showToast(exists ? "Target tabungan diperbarui!" : "Target tabungan ditambahkan!", "success");
+  }
+
+  function handleDeleteGoal(goal) {
+    if (!window.confirm("Hapus target tabungan \"" + goal.nama + "\"?")) return;
+    var next = goals.filter(function (g) { return g.id !== goal.id; });
+    persistGoals(next);
+    if (p.showToast) p.showToast("Target tabungan dihapus.", "info");
+  }
+
+  function handleQuickAddGoal(goal) {
+    var raw = prompt("Tambah saldo ke target \"" + goal.nama + "\" (Rp):", "");
+    if (raw === null) return;
+    var addAmt = parseRupiahInput(raw);
+    if (!addAmt || addAmt <= 0) {
+      if (p.showToast) p.showToast("Nominal tidak valid.", "error");
+      return;
+    }
+    var next = goals.map(function (g) {
+      if (g.id !== goal.id) return g;
+      return Object.assign({}, g, { terkumpul: (Number(g.terkumpul) || 0) + addAmt });
+    });
+    persistGoals(next);
+    if (p.showToast) p.showToast("Ditambahkan +" + fmt(addAmt) + " ke " + goal.nama + "!", "success");
+  }
 
   var ALL_LOCS = ["KROM", "JAGO", "BIBIT", "BCA", "SEABANK", "Lainnya"];
   var LOC_ICONS = { KROM: "", JAGO: "", BIBIT: "", BCA: "", SEABANK: "", Lainnya: "" };
@@ -1933,6 +2082,163 @@ function TabunganView(p) {
           );
         })
       )
+    ),
+
+    // 3b. Target Tabungan (Saving Goals)
+    React.createElement(
+      "div",
+      { style: { marginTop: 8, marginBottom: 28 } },
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 10 } },
+        React.createElement("div", { className: "notion-h2" }, "Target Tabungan"),
+        React.createElement(
+          "button",
+          {
+            className: "nb-btn nb-btn-butter",
+            onClick: function () { setEditingGoal(null); setShowGoalModal(true); },
+            style: { padding: "6px 12px", fontSize: 12, fontWeight: 700, borderRadius: 8, cursor: "pointer" }
+          },
+          "+ Target Baru"
+        )
+      ),
+      goals.length === 0
+        ? React.createElement(
+            "div",
+            {
+              className: "notion-gallery-card",
+              style: { padding: "18px 20px", color: "#787774", fontSize: 13, cursor: "default" }
+            },
+            "Belum ada target tabungan. Klik \"+ Target Baru\" untuk mulai memantau progres Dana Darurat, Liburan, atau target lainnya."
+          )
+        : React.createElement(
+            "div",
+            { className: "notion-gallery-grid" },
+            goals.map(function (goal) {
+              var currentAmt = 0;
+              if (goal.mode === "manual") {
+                currentAmt = Math.max(0, Number(goal.terkumpul) || 0);
+              } else if (goal.lokasi === "SEMUA") {
+                currentAmt = Math.max(0, saldo);
+              } else {
+                var matchedLoc = locAlloc.find(function (a) { return a.name === (goal.lokasi || "KROM"); });
+                currentAmt = matchedLoc ? Math.max(0, matchedLoc.net) : 0;
+              }
+              var targetAmt = Math.max(1, Number(goal.target) || 1);
+              var pctGoal = Math.min(100, Math.round((currentAmt / targetAmt) * 100));
+              var sisaGoal = Math.max(0, targetAmt - currentAmt);
+              var isDone = currentAmt >= targetAmt;
+
+              var deadlineText = "";
+              if (goal.deadline) {
+                var todayStart = new Date();
+                todayStart.setHours(0, 0, 0, 0);
+                var dObj = new Date(goal.deadline + "T00:00:00");
+                if (!isNaN(dObj.getTime())) {
+                  var diffDays = Math.round((dObj.getTime() - todayStart.getTime()) / 86400000);
+                  deadlineText = diffDays > 0 ? (diffDays + " hari lagi") : (diffDays === 0 ? "Hari ini" : ("Lewat " + Math.abs(diffDays) + " hari"));
+                }
+              }
+
+              return React.createElement(
+                "div",
+                {
+                  key: goal.id,
+                  className: "notion-gallery-card",
+                  style: { cursor: "default", display: "flex", flexDirection: "column", gap: 8 }
+                },
+                React.createElement(
+                  "div",
+                  { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 } },
+                  React.createElement(
+                    "div",
+                    { style: { minWidth: 0 } },
+                    React.createElement("div", { style: { fontWeight: 700, fontSize: 14, color: "#37352F", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, goal.nama),
+                    React.createElement(
+                      "div",
+                      { style: { fontSize: 11, color: "#787774", marginTop: 2 } },
+                      goal.mode === "manual" ? "Progres manual" : ("Rekening: " + (goal.lokasi === "SEMUA" ? "Semua" : (goal.lokasi || "KROM"))),
+                      deadlineText ? ("  |  " + deadlineText) : ""
+                    )
+                  ),
+                  React.createElement(
+                    "span",
+                    {
+                      className: isDone ? "notion-tag notion-tag-green" : "notion-tag notion-tag-blue",
+                      style: { fontSize: 11, fontWeight: 700, flexShrink: 0 }
+                    },
+                    isDone ? "Tercapai!" : (pctGoal + "%")
+                  )
+                ),
+                React.createElement(
+                  "div",
+                  { style: { fontSize: 16, fontWeight: 800, color: "#37352F" } },
+                  fmt(currentAmt),
+                  React.createElement("span", { style: { fontSize: 12, fontWeight: 500, color: "#787774" } }, " / " + fmt(targetAmt))
+                ),
+                React.createElement(
+                  "div",
+                  { style: { width: "100%", height: 10, background: "#ECE8DF", border: "1.5px solid #27272A", borderRadius: 6, overflow: "hidden" } },
+                  React.createElement("div", {
+                    className: "anim-progress-fill",
+                    style: { height: "100%", width: pctGoal + "%", background: isDone ? "#A3D2B1" : "#F5E1A4", borderRadius: 4, transition: "width 0.25s ease" }
+                  })
+                ),
+                React.createElement(
+                  "div",
+                  { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 2, flexWrap: "wrap" } },
+                  React.createElement(
+                    "span",
+                    { style: { fontSize: 11, color: isDone ? "#1E4631" : "#787774", fontWeight: isDone ? 700 : 500 } },
+                    isDone ? "Target sudah tercapai" : ("Kurang " + fmt(sisaGoal))
+                  ),
+                  React.createElement(
+                    "div",
+                    { style: { display: "flex", gap: 4 } },
+                    goal.mode === "manual"
+                      ? React.createElement(
+                          "button",
+                          {
+                            onClick: function () { handleQuickAddGoal(goal); },
+                            style: { background: "#D7ECE0", color: "#1E4631", border: "1px solid #27272A", borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }
+                          },
+                          "+ Tambah"
+                        )
+                      : React.createElement(
+                          "button",
+                          {
+                            onClick: function () { p.onAdd("setoran"); },
+                            style: { background: "#D7ECE0", color: "#1E4631", border: "1px solid #27272A", borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }
+                          },
+                          "+ Setor"
+                        ),
+                    React.createElement(
+                      "button",
+                      {
+                        onClick: function () { setEditingGoal(goal); setShowGoalModal(true); },
+                        style: { background: "transparent", color: "#37352F", border: "1px solid #EDECE9", borderRadius: 6, padding: "2px 7px", fontSize: 11, fontWeight: 600, cursor: "pointer" }
+                      },
+                      "Edit"
+                    ),
+                    React.createElement(
+                      "button",
+                      {
+                        onClick: function () { handleDeleteGoal(goal); },
+                        style: { background: "transparent", color: "#E03E3E", border: "1px solid #EDECE9", borderRadius: 6, padding: "2px 7px", fontSize: 11, fontWeight: 600, cursor: "pointer" }
+                      },
+                      "Hapus"
+                    )
+                  )
+                )
+              );
+            })
+          ),
+      React.createElement(SavingGoalModal, {
+        open: showGoalModal,
+        initial: editingGoal,
+        onClose: function () { setShowGoalModal(false); setEditingGoal(null); },
+        onSave: handleSaveGoal
+      })
     ),
 
     // 4. Riwayat Setoran & Penarikan Section
@@ -6796,7 +7102,7 @@ function App() {
         if (view === "pemasukan") return React.createElement(PemasukanView, { key: "view-inc", income: income, paydayDate: paydayDate, onAdd: function () { setEditInc(null); setSIF(true); }, onEdit: function (item) { setEditInc(item); setSIF(true); }, onDelete: function (id) { setDT({ type: "income", id: id }); } });
         if (view === "pengeluaran") return React.createElement(PengeluaranView, { key: "view-exp", expenses: expenses, paydayDate: paydayDate, onAdd: function () { setEditExp(null); setSEF(true); }, onEdit: function (item) { setEditExp(item); setSEF(true); }, onDelete: function (id, item) { var lbl = item ? (item.keperluan + " (" + fmt(item.nominal) + ")") : ""; setDT({ type: "expense", id: id, label: lbl }); }, onOpenRepeat: function () { setShowRepeatModal(true); } });
         if (view === "kalender-harian") return React.createElement(KalenderPengeluaranView, { key: "view-kph", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onEdit: function (item) { setEditExp(item); setSEF(true); }, onSave: saveExpense, onAddExpense: function () { setEditExp(null); setSEF(true); } });
-        if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", savings: savings, paydayDate: paydayDate, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); }, onQuickChangeLoc: function (item, nextLoc) {
+        if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", savings: savings, paydayDate: paydayDate, showToast: tk.show, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); }, onQuickChangeLoc: function (item, nextLoc) {
           var updatedItem = Object.assign({}, item, { lokasi: nextLoc });
           window.Api.saveSaving(updatedItem).then(function (saved) {
             setSavings(function (prev) { return prev.map(function (s) { return s.id === saved.id ? saved : s; }); });
