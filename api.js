@@ -622,6 +622,53 @@
       return bills;
     },
 
+    // ── Saving Goals (Target Tabungan) Cloud Sync ─────────────────────────────
+    getSavingGoals: async function () {
+      var localGoals = [];
+      try {
+        var raw = localStorage.getItem("kq_saving_goals");
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) localGoals = parsed;
+        }
+      } catch (e) {}
+
+      try {
+        var isGuest = !!localStorage.getItem("keuanganku_guest_user");
+        if (!isGuest) {
+          var res = await sb.auth.getUser();
+          var user = res.data && res.data.user;
+          var metaGoals = user && user.user_metadata && user.user_metadata.saving_goals;
+          if (Array.isArray(metaGoals)) {
+            localStorage.setItem("kq_saving_goals", JSON.stringify(metaGoals));
+            return metaGoals;
+          } else if (localGoals.length > 0) {
+            await sb.auth.updateUser({ data: { saving_goals: localGoals } });
+          }
+        }
+      } catch (e) {
+        console.warn("Sync getSavingGoals cloud:", e);
+      }
+      return localGoals;
+    },
+
+    saveSavingGoals: async function (goals) {
+      var clean = Array.isArray(goals) ? goals : [];
+      try {
+        localStorage.setItem("kq_saving_goals", JSON.stringify(clean));
+      } catch (e) {}
+
+      try {
+        var isGuest = !!localStorage.getItem("keuanganku_guest_user");
+        if (!isGuest) {
+          await sb.auth.updateUser({ data: { saving_goals: clean } });
+        }
+      } catch (e) {
+        console.warn("Sync saveSavingGoals cloud:", e);
+      }
+      return clean;
+    },
+
     // ── Custom Categories Cloud Sync ──────────────────────────────────────────
     getCustomCategories: async function () {
       var localCats = {};
