@@ -872,12 +872,42 @@ function DToggle(p) {
 
 function Modal(p) {
   if (!p.open) return null;
-  return React.createElement(
+  var el = React.createElement(
     "div",
-    { className: "anim-modal-backdrop", style: { position: "fixed", inset: 0, background: "rgba(24,24,27,0.55)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9000, padding: 16 } },
+    {
+      className: "anim-modal-backdrop",
+      style: {
+        position: "fixed",
+        inset: 0,
+        background: "rgba(24,24,27,0.55)",
+        backdropFilter: "blur(3px)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 9999,
+        padding: 16,
+        overflowY: "auto",
+        boxSizing: "border-box"
+      }
+    },
     React.createElement(
       "div",
-      { className: "anim-modal-card nb-modal-card", style: { background: T.card, border: "2px solid " + (window.darkMode ? "#3F3F46" : "#27272A"), borderRadius: 14, width: p.width || 440, maxWidth: "100%", padding: 24, boxShadow: window.darkMode ? "0 20px 40px rgba(0,0,0,0.6)" : "6px 6px 0px #27272A" } },
+      {
+        className: "anim-modal-card nb-modal-card",
+        style: {
+          background: T.card,
+          border: "2px solid " + (window.darkMode ? "#3F3F46" : "#27272A"),
+          borderRadius: 14,
+          width: p.width || 440,
+          maxWidth: "100%",
+          maxHeight: "90vh",
+          overflowY: "auto",
+          boxSizing: "border-box",
+          padding: 24,
+          margin: "auto",
+          boxShadow: window.darkMode ? "0 20px 40px rgba(0,0,0,0.6)" : "6px 6px 0px #27272A"
+        }
+      },
       React.createElement(
         "div",
         { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, paddingBottom: 12, borderBottom: "1px solid " + T.border } },
@@ -887,6 +917,10 @@ function Modal(p) {
       p.children
     )
   );
+  if (typeof ReactDOM !== "undefined" && ReactDOM && typeof ReactDOM.createPortal === "function" && typeof document !== "undefined" && document.body) {
+    return ReactDOM.createPortal(el, document.body);
+  }
+  return el;
 }
 
 function ConfirmModal(p) {
