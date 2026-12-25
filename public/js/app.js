@@ -3558,12 +3558,26 @@ function PengeluaranView(p) {
         })
       ),
       React.createElement(
-        "button",
-        {
-          className: "notion-primary-btn",
-          onClick: p.onAdd
-        },
-        "+ Pengeluaran baru"
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
+        React.createElement(
+          "button",
+          {
+            className: "nb-btn nb-btn-butter",
+            onClick: p.onOpenRepeat,
+            title: "Catat cepat dari templat Repeat Order",
+            style: { padding: "6px 12px", fontSize: 12, fontWeight: 700, borderRadius: 8, cursor: "pointer" }
+          },
+          "Repeat Order"
+        ),
+        React.createElement(
+          "button",
+          {
+            className: "notion-primary-btn",
+            onClick: p.onAdd
+          },
+          "+ Pengeluaran baru"
+        )
       )
     ),
 
@@ -5767,16 +5781,6 @@ function NotionSidebar(p) {
           React.createElement("span", null, "Tanggal Gajian"),
           React.createElement("span", { style: { fontWeight: 600 } }, "Tgl " + p.paydayDate)
         ),
-        React.createElement(
-          "button",
-          {
-            className: "notion-action-btn",
-            onClick: p.onOpenRepeat,
-            style: { width: "100%", justifyContent: "space-between", padding: "6px 8px", fontSize: 12 }
-          },
-          React.createElement("span", null, "Repeat Order"),
-          React.createElement("span", { style: { fontWeight: 600 } }, " Buka")
-        ),
         !(p.user && (p.user.id === "guest_demo" || String(p.user.id).indexOf("user_") === 0)) && React.createElement(
           "button",
           {
@@ -6759,7 +6763,6 @@ function App() {
           updatePaydayDate(res);
         }
       },
-      onOpenRepeat: function () { setShowRepeatModal(true); },
       onOpenChangePassword: function () { setIsPasswordRecovery(false); setShowChangePwModal(true); },
       syncStatus: syncStatus
     }),
@@ -6783,7 +6786,6 @@ function App() {
           savings: savings,
           paydayDate: paydayDate,
           onUpdatePayday: updatePaydayDate,
-          onOpenRepeat: function () { setShowRepeatModal(true); },
       syncStatus: syncStatus,
           onSaveExpense: saveExpense,
           showToast: tk.show,
