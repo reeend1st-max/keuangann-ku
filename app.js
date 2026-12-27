@@ -1163,6 +1163,369 @@ function ChangePasswordModal(p) {
   );
 }
 
+// -- 4-Digit PIN Lock Screen --------------------------------------------------
+function PinLockScreen(p) {
+  var _pin = useState(""), pin = _pin[0], setPin = _pin[1];
+  var _err = useState(""), err = _err[0], setErr = _err[1];
+
+  function tryVerify(val) {
+    if (!window.Api || !window.Api.hashPin || !p.pinCfg) return;
+    var checkHash = window.Api.hashPin(val, p.pinCfg.salt);
+    if (checkHash === p.pinCfg.hash) {
+      setErr("");
+      setPin("");
+      p.onUnlock();
+    } else {
+      setErr("PIN salah. Coba lagi.");
+      setTimeout(function () { setPin(""); }, 180);
+    }
+  }
+
+  function pressDigit(d) {
+    if (pin.length >= 4) return;
+    var next = pin + String(d);
+    setErr("");
+    setPin(next);
+    if (next.length === 4) {
+      setTimeout(function () { tryVerify(next); }, 60);
+    }
+  }
+
+  function pressBack() {
+    setErr("");
+    setPin(function (prev) { return prev.slice(0, -1); });
+  }
+
+  useEffect(function () {
+    function onKey(e) {
+      if (e.key >= "0" && e.key <= "9") {
+        e.preventDefault();
+        pressDigit(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        pressBack();
+      } else if (e.key === "Escape") {
+        setErr("");
+        setPin("");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return function () { window.removeEventListener("keydown", onKey); };
+  });
+
+  var displayName = p.user ? (p.user.name || p.user.username || p.user.email || "Pengguna") : "Pengguna";
+  var digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+  return React.createElement(
+    "div",
+    {
+      className: "nb-auth-bg",
+      style: {
+        background: T.bg,
+        width: "100vw",
+        height: "100vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 16,
+        boxSizing: "border-box",
+        fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+      }
+    },
+    React.createElement(
+      "div",
+      {
+        className: "nb-auth-card",
+        style: {
+          width: 360,
+          maxWidth: "94vw",
+          background: T.card,
+          borderRadius: 14,
+          padding: "32px 28px",
+          border: "2px solid " + (window.darkMode ? "#3F3F46" : "#27272A"),
+          boxShadow: window.darkMode ? "6px 6px 0px #09090B" : "6px 6px 0px #27272A",
+          textAlign: "center",
+          boxSizing: "border-box"
+        }
+      },
+      React.createElement("div", { style: { display: "flex", justifyContent: "center", marginBottom: 12 } }, React.createElement(SmartWalletLogo, { size: 44 })),
+      React.createElement("h1", { style: { margin: 0, fontSize: 22, fontWeight: 900, color: T.text } }, "Masukkan PIN"),
+      React.createElement("p", { style: { margin: "6px 0 20px", fontSize: 13, color: T.textSub } }, "Hai, " + displayName + ". Masukkan 4 angka PIN Anda."),
+
+      // 4 PIN Dots
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "center", gap: 16, marginBottom: 12 } },
+        [0, 1, 2, 3].map(function (idx) {
+          var filled = idx < pin.length;
+          return React.createElement("div", {
+            key: idx,
+            style: {
+              width: 18,
+              height: 18,
+              borderRadius: "50%",
+              border: "2px solid " + (err ? T.coral : (window.darkMode ? "#A1A1AA" : "#27272A")),
+              background: filled ? (err ? T.coral : "#F5E1A4") : "transparent",
+              transition: "background 0.12s ease, transform 0.12s ease",
+              transform: filled ? "scale(1.1)" : "scale(1)"
+            }
+          });
+        })
+      ),
+
+      React.createElement("div", { style: { minHeight: 20, fontSize: 12, fontWeight: 700, color: T.coral, marginBottom: 12 } }, err || " "),
+
+      // Keypad Grid
+      React.createElement(
+        "div",
+        { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, maxWidth: 260, margin: "0 auto" } },
+        digits.map(function (d) {
+          return React.createElement(
+            "button",
+            {
+              key: d,
+              type: "button",
+              onClick: function () { pressDigit(d); },
+              className: "nb-btn",
+              style: {
+                height: 54,
+                borderRadius: 10,
+                border: "2px solid " + (window.darkMode ? "#3F3F46" : "#27272A"),
+                background: T.panel,
+                color: T.text,
+                fontSize: 20,
+                fontWeight: 800,
+                cursor: "pointer",
+                boxShadow: window.darkMode ? "2px 2px 0px #09090B" : "2px 2px 0px #27272A"
+              }
+            },
+            d
+          );
+        }),
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: function () { setPin(""); setErr(""); },
+            style: {
+              height: 54,
+              borderRadius: 10,
+              border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#D4D4D8"),
+              background: "transparent",
+              color: T.textSub,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer"
+            }
+          },
+          "Hapus"
+        ),
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: function () { pressDigit("0"); },
+            className: "nb-btn",
+            style: {
+              height: 54,
+              borderRadius: 10,
+              border: "2px solid " + (window.darkMode ? "#3F3F46" : "#27272A"),
+              background: T.panel,
+              color: T.text,
+              fontSize: 20,
+              fontWeight: 800,
+              cursor: "pointer",
+              boxShadow: window.darkMode ? "2px 2px 0px #09090B" : "2px 2px 0px #27272A"
+            }
+          },
+          "0"
+        ),
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: pressBack,
+            style: {
+              height: 54,
+              borderRadius: 10,
+              border: "1.5px solid " + (window.darkMode ? "#3F3F46" : "#D4D4D8"),
+              background: "transparent",
+              color: T.textSub,
+              fontSize: 14,
+              fontWeight: 800,
+              cursor: "pointer"
+            }
+          },
+          "<-"
+        )
+      ),
+
+      React.createElement(
+        "button",
+        {
+          type: "button",
+          onClick: p.onForgotPinLogout,
+          style: {
+            marginTop: 22,
+            background: "transparent",
+            border: "none",
+            color: T.textSub,
+            fontSize: 12,
+            fontWeight: 600,
+            textDecoration: "underline",
+            cursor: "pointer"
+          }
+        },
+        "Lupa PIN? Keluar & login ulang"
+      )
+    )
+  );
+}
+
+// -- PIN Settings Modal -------------------------------------------------------
+function PinSettingsModal(p) {
+  var _cur = useState(""), curPin = _cur[0], setCurPin = _cur[1];
+  var _np = useState(""), newPin = _np[0], setNewPin = _np[1];
+  var _cp = useState(""), confPin = _cp[0], setConfPin = _cp[1];
+  var _mode = useState("menu"), mode = _mode[0], setMode = _mode[1];
+  var _err = useState(""), err = _err[0], setErr = _err[1];
+  var _ld = useState(false), loading = _ld[0], setLoading = _ld[1];
+
+  var isEnabled = !!(p.pinCfg && p.pinCfg.enabled);
+
+  useEffect(function () {
+    if (p.open) {
+      setCurPin("");
+      setNewPin("");
+      setConfPin("");
+      setErr("");
+      setMode(isEnabled ? "menu" : "setup");
+    }
+  }, [p.open, isEnabled]);
+
+  if (!p.open) return null;
+
+  function only4(v) {
+    return String(v || "").replace(/[^0-9]/g, "").slice(0, 4);
+  }
+
+  function handleSaveNew(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    setErr("");
+    if (isEnabled && mode === "change") {
+      if (curPin.length !== 4 || window.Api.hashPin(curPin, p.pinCfg.salt) !== p.pinCfg.hash) {
+        return setErr("PIN lama tidak sesuai.");
+      }
+    }
+    if (newPin.length !== 4) return setErr("PIN baru harus tepat 4 angka.");
+    if (newPin !== confPin) return setErr("Konfirmasi PIN tidak sama.");
+
+    setLoading(true);
+    var salt = "kq_" + Date.now();
+    var nextCfg = { enabled: true, salt: salt, hash: window.Api.hashPin(newPin, salt) };
+    window.Api.savePinLock(nextCfg).then(function (saved) {
+      setLoading(false);
+      p.onChangeCfg(saved, mode === "change" ? "PIN 4 angka berhasil diubah!" : "Kunci PIN 4 angka diaktifkan!");
+      p.onClose();
+    }).catch(function () {
+      setLoading(false);
+      setErr("Gagal menyimpan PIN.");
+    });
+  }
+
+  function handleDisable(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    setErr("");
+    if (curPin.length !== 4 || window.Api.hashPin(curPin, p.pinCfg.salt) !== p.pinCfg.hash) {
+      return setErr("PIN saat ini salah.");
+    }
+    setLoading(true);
+    var nextCfg = { enabled: false, salt: "", hash: "" };
+    window.Api.savePinLock(nextCfg).then(function (saved) {
+      setLoading(false);
+      p.onChangeCfg(saved, "Kunci PIN dinonaktifkan.");
+      p.onClose();
+    }).catch(function () {
+      setLoading(false);
+      setErr("Gagal menonaktifkan PIN.");
+    });
+  }
+
+  return React.createElement(
+    Modal,
+    { open: p.open, onClose: p.onClose, title: "Kunci PIN (4 Angka)", width: 420 },
+    mode === "menu" && React.createElement(
+      "div",
+      { style: { display: "flex", flexDirection: "column", gap: 10 } },
+      React.createElement(
+        "p",
+        { style: { margin: "0 0 6px", fontSize: 13, color: T.textSub, lineHeight: 1.55 } },
+        "Status: ",
+        React.createElement("strong", { style: { color: "#1E4631" } }, "Aktif"),
+        ". Setiap kali aplikasi dibuka atau di-refresh saat sudah login, Anda cukup memasukkan 4 angka PIN."
+      ),
+      React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "nb-btn nb-btn-butter",
+          onClick: function () { p.onClose(); p.onLockNow(); },
+          style: { padding: "10px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }
+        },
+        "Kunci Aplikasi Sekarang"
+      ),
+      React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "notion-action-btn",
+          onClick: function () { setMode("change"); setCurPin(""); setNewPin(""); setConfPin(""); setErr(""); },
+          style: { padding: "10px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, border: "1px solid #EDECE9", justifyContent: "center", cursor: "pointer" }
+        },
+        "Ubah PIN"
+      ),
+      React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "notion-action-btn",
+          onClick: function () { setMode("disable"); setCurPin(""); setErr(""); },
+          style: { padding: "10px 12px", borderRadius: 8, fontSize: 13, fontWeight: 700, border: "1px solid #EDECE9", color: "#E03E3E", justifyContent: "center", cursor: "pointer" }
+        },
+        "Nonaktifkan PIN"
+      )
+    ),
+    (mode === "setup" || mode === "change") && React.createElement(
+      "form",
+      { onSubmit: handleSaveNew, style: { display: "flex", flexDirection: "column", gap: 12 } },
+      React.createElement("p", { style: { margin: 0, fontSize: 13, color: T.textSub, lineHeight: 1.55 } }, mode === "change" ? "Masukkan PIN lama dan buat PIN 4 angka yang baru." : "Buat 4 angka PIN. Setelah ini, setiap kali membuka web saat sudah login Anda cukup memasukkan PIN."),
+      mode === "change" && React.createElement(DInput, { label: "PIN Lama (4 Angka)", value: curPin, onChange: function (v) { setCurPin(only4(v)); }, type: "password", placeholder: "****", autoFocus: true }),
+      React.createElement(DInput, { label: "PIN Baru (4 Angka)", value: newPin, onChange: function (v) { setNewPin(only4(v)); }, type: "password", placeholder: "****", autoFocus: mode !== "change" }),
+      React.createElement(DInput, { label: "Konfirmasi PIN Baru", value: confPin, onChange: function (v) { setConfPin(only4(v)); }, type: "password", placeholder: "****" }),
+      err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600 } }, err),
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 } },
+        React.createElement(Btn, { outline: true, color: T.textSub, onClick: isEnabled ? function () { setMode("menu"); setErr(""); } : p.onClose }, "Batal"),
+        React.createElement(Btn, { color: T.teal, onClick: handleSaveNew, disabled: loading }, loading ? "Menyimpan..." : (mode === "change" ? "Simpan PIN Baru" : "Aktifkan PIN"))
+      )
+    ),
+    mode === "disable" && React.createElement(
+      "form",
+      { onSubmit: handleDisable, style: { display: "flex", flexDirection: "column", gap: 12 } },
+      React.createElement("p", { style: { margin: 0, fontSize: 13, color: T.textSub, lineHeight: 1.55 } }, "Masukkan PIN 4 angka saat ini untuk menonaktifkan kunci PIN."),
+      React.createElement(DInput, { label: "PIN Saat Ini (4 Angka)", value: curPin, onChange: function (v) { setCurPin(only4(v)); }, type: "password", placeholder: "****", autoFocus: true }),
+      err && React.createElement("div", { style: { color: T.coral, fontSize: 12, fontWeight: 600 } }, err),
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 } },
+        React.createElement(Btn, { outline: true, color: T.textSub, onClick: function () { setMode("menu"); setErr(""); } }, "Batal"),
+        React.createElement(Btn, { color: T.coral, onClick: handleDisable, disabled: loading }, loading ? "Memproses..." : "Nonaktifkan")
+      )
+    )
+  );
+}
+
 // -- Add Category Modal --------------------------------------------------------
 var EMOJI_CATEGORIES = [
   { id: "populer", label: "Populer", emojis: [] },
@@ -6130,6 +6493,16 @@ function NotionSidebar(p) {
           },
           React.createElement("span", null, "Ganti Password"),
           React.createElement("span", { style: { fontWeight: 600 } }, " Ubah")
+        ),
+        React.createElement(
+          "button",
+          {
+            className: "notion-action-btn",
+            onClick: p.onOpenPinSettings,
+            style: { width: "100%", justifyContent: "space-between", padding: "6px 8px", fontSize: 12 }
+          },
+          React.createElement("span", null, "Kunci PIN"),
+          React.createElement("span", { style: { fontWeight: 600, color: p.pinEnabled ? "#1E4631" : "#787774" } }, p.pinEnabled ? "Aktif" : "Atur")
         )
       ),
 
@@ -6859,6 +7232,11 @@ function App() {
   var _sbo = useState(false), sidebarOpen = _sbo[0], setSidebarOpen = _sbo[1];
   var _scpm = useState(false), showChangePwModal = _scpm[0], setShowChangePwModal = _scpm[1];
   var _ipr = useState(false), isPasswordRecovery = _ipr[0], setIsPasswordRecovery = _ipr[1];
+  var _pc = useState(function () {
+    return (window.Api && window.Api.getPinLock) ? window.Api.getPinLock() : { enabled: false, hash: "", salt: "" };
+  }), pinCfg = _pc[0], setPinCfg = _pc[1];
+  var _pu = useState(false), pinUnlocked = _pu[0], setPinUnlocked = _pu[1];
+  var _spm = useState(false), showPinModal = _spm[0], setShowPinModal = _spm[1];
   var _pdd = useState(function () {
     try {
       var saved = localStorage.getItem("keuangan_payday_date");
@@ -6966,14 +7344,31 @@ function App() {
         }
       }).catch(function () {});
     }
+
+    if (window.Api && window.Api.syncPinLockFromCloud) {
+      window.Api.syncPinLockFromCloud().then(function (cfg) {
+        if (cfg && typeof cfg === "object") setPinCfg(cfg);
+      }).catch(function () {});
+    }
   }, [user]);
 
-  var handleAuth = useCallback(function (u) { setUser(u); }, []);
+  var handleAuth = useCallback(function (u) {
+    setPinUnlocked(true);
+    setUser(u);
+  }, []);
   var handleLogout = useCallback(function () {
     window.Api.logout().finally(function () {
-      setUser(null); setExpenses([]); setIncome([]); setSavings([]); setView("dashboard");
+      setUser(null); setPinUnlocked(false); setExpenses([]); setIncome([]); setSavings([]); setView("dashboard");
     });
   }, []);
+  var handleForgotPinLogout = useCallback(function () {
+    if (window.Api && window.Api.clearLocalPinLock) window.Api.clearLocalPinLock();
+    setPinCfg({ enabled: false, hash: "", salt: "" });
+    window.Api.logout().finally(function () {
+      setUser(null); setPinUnlocked(false); setExpenses([]); setIncome([]); setSavings([]); setView("dashboard");
+      tk.show("Silakan login ulang menggunakan email & password.", "info");
+    });
+  }, [tk]);
 
   var saveExpense = useCallback(function (item) {
     window.Api.saveExpense(item).then(function (saved) {
@@ -7063,6 +7458,14 @@ function App() {
 
   if (checkingSession) return React.createElement("div", { style: { background: T.bg, width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 16, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" } }, React.createElement(SmartWalletLogo, { size: 48 }), React.createElement("div", { style: { fontSize: 16, color: T.textSub, fontWeight: 600 } }, "Memeriksa sesi..."));
   if (!user) return React.createElement(AuthScreen, { onAuth: handleAuth });
+  if (pinCfg && pinCfg.enabled && !pinUnlocked && !isPasswordRecovery) {
+    return React.createElement(PinLockScreen, {
+      user: user,
+      pinCfg: pinCfg,
+      onUnlock: function () { setPinUnlocked(true); },
+      onForgotPinLogout: handleForgotPinLogout
+    });
+  }
   if (loading) return React.createElement("div", { style: { background: T.bg, width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 16, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" } }, React.createElement(SmartWalletLogo, { size: 48 }), React.createElement("div", { style: { fontSize: 16, color: T.textSub, fontWeight: 600 } }, "Memuat data..."));
 
   return React.createElement(
@@ -7104,6 +7507,8 @@ function App() {
         }
       },
       onOpenChangePassword: function () { setIsPasswordRecovery(false); setShowChangePwModal(true); },
+      pinEnabled: !!(pinCfg && pinCfg.enabled),
+      onOpenPinSettings: function () { setShowPinModal(true); },
       syncStatus: syncStatus
     }),
     // Workspace Document Main Area
@@ -7170,6 +7575,18 @@ function App() {
           try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
         }
         tk.show("Password berhasil diperbarui!", "success");
+      }
+    }),
+    React.createElement(PinSettingsModal, {
+      key: "modal-pin",
+      open: showPinModal,
+      pinCfg: pinCfg,
+      onClose: function () { setShowPinModal(false); },
+      onLockNow: function () { setPinUnlocked(false); },
+      onChangeCfg: function (cfg, message) {
+        setPinCfg(cfg);
+        if (cfg && cfg.enabled) setPinUnlocked(true);
+        if (message) tk.show(message, "success");
       }
     }),
     React.createElement(Toast, { key: "toast-msg", toast: tk.toast })
