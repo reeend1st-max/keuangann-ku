@@ -7376,7 +7376,8 @@ function App() {
 
       var catLower = (saved.kategori || "").toLowerCase();
       var reqLower = (saved.keperluan || "").toLowerCase();
-      if (catLower.indexOf("tabungan") >= 0 || catLower.indexOf("investasi") >= 0 || reqLower.indexOf("tabungan") >= 0) {
+      var isFromSaving = String(saved.id || "").indexOf("exp_sav_") === 0;
+      if (!isFromSaving && (catLower.indexOf("tabungan") >= 0 || catLower.indexOf("investasi") >= 0 || reqLower.indexOf("tabungan") >= 0)) {
         var autoId = "sav_auto_" + saved.id;
         var savedLocMap = (window.Api && window.Api._getSavingLocMap) ? window.Api._getSavingLocMap() : {};
         var existingAutoLoc = (window.Api && window.Api._extractLocStr) ? window.Api._extractLocStr(savedLocMap[autoId]) : "";
@@ -7426,9 +7427,41 @@ function App() {
   var saveSaving = useCallback(function (item) {
     window.Api.saveSaving(item).then(function (saved) {
       setSavings(function (p) { return p.some(function (s) { return s.id === saved.id; }) ? p.map(function (s) { return s.id === saved.id ? saved : s; }) : [].concat(p, [saved]); });
+
+      var savIdStr = String(saved.id || "");
+      var isAutoFromExp = savIdStr.indexOf("sav_auto_") === 0;
+      var noteLower = (saved.catatan || "").toLowerCase();
+      var isTransfer = noteLower.indexOf("transfer ke ") === 0 || noteLower.indexOf("transfer dari ") === 0 || noteLower.indexOf("[transfer]") >= 0;
+
+      if (!isAutoFromExp && !isTransfer) {
+        var pairedExpId = "exp_sav_" + savIdStr;
+        if (saved.tipe === "setoran") {
+          var locLabel = saved.lokasi || item.lokasi || "KROM";
+          var autoExp = {
+            id: pairedExpId,
+            tanggal: saved.tanggal,
+            keperluan: saved.catatan && saved.catatan.trim() ? saved.catatan.trim() : ("Tabungan " + locLabel),
+            kategori: "Tabungan",
+            nominal: saved.nominal,
+            bayar: "Transfer",
+            nw: "Need",
+            memo_detail: "Otomatis dari Setoran Tabungan (" + locLabel + ")"
+          };
+          window.Api.saveExpense(autoExp).then(function (savedExp) {
+            setExpenses(function (p) {
+              return p.some(function (e) { return e.id === savedExp.id; }) ? p.map(function (e) { return e.id === savedExp.id ? savedExp : e; }) : [savedExp].concat(p);
+            });
+            tk.show("Setoran tabungan otomatis dicatat ke Pengeluaran (" + locLabel + ")!", "success");
+          }).catch(function () {});
+        } else {
+          window.Api.deleteExpense(pairedExpId).then(function () {
+            setExpenses(function (p) { return p.filter(function (e) { return e.id !== pairedExpId; }); });
+          }).catch(function () {});
+        }
+      }
     }).catch(function (e) { tk.show(e.message || "Gagal menyimpan tabungan.", "error"); });
     setEditSav(null);
-  }, []);
+  }, [tk]);
 
   var confirmDelete = function () {
     if (!deleteTarget) return;
@@ -7451,6 +7484,10 @@ function App() {
     } else if (type === "saving") {
       window.Api.deleteSaving(id).then(function () {
         setSavings(function (p) { return p.filter(function (s) { return s.id !== id; }); });
+        var pairedExpId = "exp_sav_" + String(id || "");
+        window.Api.deleteExpense(pairedExpId).then(function () {
+          setExpenses(function (p) { return p.filter(function (e) { return e.id !== pairedExpId; }); });
+        }).catch(function () {});
         tk.show("Mutasi tabungan dihapus", "info");
       }).catch(function (e) { tk.show(e.message || "Gagal menghapus.", "error"); });
     }
