@@ -755,6 +755,79 @@
       }
       return cats;
     },
+
+    // -- PIN Lock (4 Digit) ---------------------------------------------------
+    hashPin: function (pin, salt) {
+      var str = String(salt || "kq") + ":" + String(pin || "") + ":keuanganku";
+      var h1 = 5381;
+      var h2 = 52711;
+      for (var r = 0; r < 3; r++) {
+        for (var i = 0; i < str.length; i++) {
+          var ch = str.charCodeAt(i) + r * 31;
+          h1 = ((h1 << 5) + h1) ^ ch;
+          h2 = ((h2 * 65599) + ch) >>> 0;
+        }
+      }
+      return ("00000000" + (h1 >>> 0).toString(16)).slice(-8) + ("00000000" + (h2 >>> 0).toString(16)).slice(-8);
+    },
+
+    getPinLock: function () {
+      try {
+        var raw = localStorage.getItem("kq_pin_cfg");
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") return parsed;
+        }
+      } catch (e) {}
+      return { enabled: false, hash: "", salt: "" };
+    },
+
+    syncPinLockFromCloud: async function () {
+      var localCfg = this.getPinLock();
+      try {
+        var isGuest = !!localStorage.getItem("keuanganku_guest_user");
+        if (!isGuest) {
+          var res = await sb.auth.getUser();
+          var user = res.data && res.data.user;
+          var metaPin = user && user.user_metadata && user.user_metadata.pin_lock;
+          if (metaPin && typeof metaPin === "object") {
+            localStorage.setItem("kq_pin_cfg", JSON.stringify(metaPin));
+            return metaPin;
+          } else if (localCfg && localCfg.enabled) {
+            await sb.auth.updateUser({ data: { pin_lock: localCfg } });
+          }
+        }
+      } catch (e) {
+        console.warn("Sync pinLock cloud:", e);
+      }
+      return localCfg;
+    },
+
+    savePinLock: async function (cfg) {
+      var clean = {
+        enabled: !!(cfg && cfg.enabled),
+        hash: (cfg && cfg.hash) ? String(cfg.hash) : "",
+        salt: (cfg && cfg.salt) ? String(cfg.salt) : ""
+      };
+      try {
+        localStorage.setItem("kq_pin_cfg", JSON.stringify(clean));
+      } catch (e) {}
+      try {
+        var isGuest = !!localStorage.getItem("keuanganku_guest_user");
+        if (!isGuest) {
+          await sb.auth.updateUser({ data: { pin_lock: clean } });
+        }
+      } catch (e) {
+        console.warn("Save pinLock cloud:", e);
+      }
+      return clean;
+    },
+
+    clearLocalPinLock: function () {
+      try {
+        localStorage.removeItem("kq_pin_cfg");
+      } catch (e) {}
+    },
   };
 
   window.Api = Api;
