@@ -7437,8 +7437,14 @@ function App() {
         var pairedExpId = "exp_sav_" + savIdStr;
         if (saved.tipe === "setoran") {
           var locLabel = saved.lokasi || item.lokasi || "KROM";
+          var savDateParts = String(saved.tanggal || "").split("/");
+          var savY = savDateParts.length === 3 ? (parseInt(savDateParts[2], 10) || new Date().getFullYear()) : new Date().getFullYear();
+          var savM = savDateParts.length === 3 ? ((parseInt(savDateParts[1], 10) || 1) - 1) : new Date().getMonth();
           var autoExp = {
             id: pairedExpId,
+            month_id: mkKey(savY, savM),
+            year: savY,
+            month: savM,
             tanggal: saved.tanggal,
             keperluan: saved.catatan && saved.catatan.trim() ? saved.catatan.trim() : ("Tabungan " + locLabel),
             kategori: "Tabungan",
