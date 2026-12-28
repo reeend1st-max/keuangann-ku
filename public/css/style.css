@@ -1911,6 +1911,72 @@ body.dark-mode {
   animation: animProgressFill 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
 }
 
+/* 6. Lightweight Calendar Animations (GPU-only) */
+@keyframes animCalMonth {
+  0% { opacity: 0; transform: translateY(8px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes animCalSelect {
+  0% { transform: scale(0.96); }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+@keyframes animCalPillIn {
+  0% { opacity: 0; transform: translateY(3px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes animCalSideIn {
+  0% { opacity: 0; transform: translateX(8px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes animCalTodayPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 225, 164, 0.55); }
+  50% { box-shadow: 0 0 0 4px rgba(245, 225, 164, 0); }
+}
+.anim-cal-month {
+  animation: animCalMonth 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-cal-side {
+  animation: animCalSideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nb-cal-cell:not(.is-empty) {
+  transition: background 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
+}
+.nb-cal-cell:not(.is-empty):hover {
+  transform: translateY(-1px);
+  z-index: 2;
+  position: relative;
+}
+.nb-cal-cell:not(.is-empty):active {
+  transform: scale(0.97);
+}
+.nb-cal-cell.is-selected {
+  animation: animCalSelect 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 3;
+  position: relative;
+}
+.nb-cal-num.is-today {
+  animation: animCalTodayPulse 2.4s ease-in-out infinite;
+}
+.nb-cal-pill {
+  animation: animCalPillIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.12s ease;
+}
+.nb-cal-cell:not(.is-empty):hover .nb-cal-pill {
+  transform: translateX(1px);
+}
+.nb-cal-item {
+  animation: animCalSideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nb-cal-item:nth-child(2) { animation-delay: 0.03s; }
+.nb-cal-item:nth-child(3) { animation-delay: 0.06s; }
+.nb-cal-item:nth-child(4) { animation-delay: 0.09s; }
+.nb-cal-item:nth-child(5) { animation-delay: 0.12s; }
+.nb-cal-item:nth-child(6) { animation-delay: 0.15s; }
+.nb-cal-item:hover {
+  transform: translateX(2px);
+}
+
 /* Accessibility: Respect OS reduced motion setting */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
