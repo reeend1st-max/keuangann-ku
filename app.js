@@ -5311,7 +5311,7 @@ function KalenderPengeluaranView(p) {
         // 7-Column Day Grid
         React.createElement(
           "div",
-          { className: "nb-cal-grid" },
+          { key: "cal-grid-" + selYear + "-" + selMonth, className: "nb-cal-grid anim-cal-month" },
           Array.from({ length: totalCells }).map(function (_, cellIndex) {
             var dayNum = cellIndex - firstDayIndex + 1;
             var colIdx = cellIndex % 7;
@@ -5376,30 +5376,34 @@ function KalenderPengeluaranView(p) {
         React.createElement("div", { className: "nb-folder-tab nb-tab-butter" }),
         React.createElement(
           "div",
-          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, paddingBottom: 10, borderBottom: "2px solid #27272A" } },
+          { key: "cal-side-" + selDateStr, className: "anim-cal-side" },
           React.createElement(
             "div",
-            null,
-            React.createElement("div", { style: { fontSize: 15, fontWeight: 800 } }, formatReadableKey(selDateStr)),
-            selDateStr === todayKey && React.createElement("span", { className: "notion-tag notion-tag-yellow", style: { fontSize: 10, padding: "1px 6px", marginTop: 4 } }, "Hari Ini")
+            { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, paddingBottom: 10, borderBottom: "2px solid #27272A" } },
+            React.createElement(
+              "div",
+              null,
+              React.createElement("div", { style: { fontSize: 15, fontWeight: 800 } }, formatReadableKey(selDateStr)),
+              selDateStr === todayKey && React.createElement("span", { className: "notion-tag notion-tag-yellow", style: { fontSize: 10, padding: "1px 6px", marginTop: 4 } }, "Hari Ini")
+            ),
+            p.onAddExpense && React.createElement(
+              "button",
+              {
+                className: "notion-action-btn",
+                style: { fontSize: 11, padding: "4px 9px", background: "#F5E1A4" },
+                onClick: p.onAddExpense
+              },
+              "+ Catat"
+            )
           ),
-          p.onAddExpense && React.createElement(
-            "button",
-            {
-              className: "notion-action-btn",
-              style: { fontSize: 11, padding: "4px 9px", background: "#F5E1A4" },
-              onClick: p.onAddExpense
-            },
-            "+ Catat"
-          )
-        ),
 
-        // Daily Summary inside Right Panel
-        (selDayExpTotal > 0 || selDayIncTotal > 0) && React.createElement(
-          "div",
-          { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 } },
-          selDayIncTotal > 0 && React.createElement("span", { className: "notion-tag notion-tag-green", style: { fontSize: 11 } }, "+" + fmt(selDayIncTotal)),
-          selDayExpTotal > 0 && React.createElement("span", { className: "notion-tag notion-tag-red", style: { fontSize: 11 } }, "-" + fmt(selDayExpTotal))
+          // Daily Summary inside Right Panel
+          (selDayExpTotal > 0 || selDayIncTotal > 0) && React.createElement(
+            "div",
+            { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 } },
+            selDayIncTotal > 0 && React.createElement("span", { className: "notion-tag notion-tag-green", style: { fontSize: 11 } }, "+" + fmt(selDayIncTotal)),
+            selDayExpTotal > 0 && React.createElement("span", { className: "notion-tag notion-tag-red", style: { fontSize: 11 } }, "-" + fmt(selDayExpTotal))
+          )
         ),
 
         (selectedDateBills.length === 0 && selectedDateExpenses.length === 0 && selectedDateIncomes.length === 0)
