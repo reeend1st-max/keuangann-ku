@@ -419,12 +419,37 @@
       }
       try {
         var uid = await currentUserId();
+        var expYear = Number(item.year);
+        var expMonth = Number(item.month);
+        if (!isFinite(expYear) || !isFinite(expMonth) || isNaN(expYear) || isNaN(expMonth)) {
+          var tStr = String(item.tanggal || "");
+          var nowD = new Date();
+          expYear = nowD.getFullYear();
+          expMonth = nowD.getMonth();
+          if (tStr.indexOf("/") >= 0) {
+            var dp = tStr.split("/");
+            if (dp.length === 3) {
+              var pm = parseInt(dp[1], 10);
+              var py = parseInt(dp[2], 10);
+              if (py > 1900) expYear = py;
+              if (pm >= 1 && pm <= 12) expMonth = pm - 1;
+            }
+          } else if (tStr.indexOf("-") >= 0) {
+            var sp = tStr.split("-");
+            if (sp.length >= 2) {
+              var sy = parseInt(sp[0], 10);
+              var sm = parseInt(sp[1], 10);
+              if (sy > 1900) expYear = sy;
+              if (sm >= 1 && sm <= 12) expMonth = sm - 1;
+            }
+          }
+        }
         var row = {
           id: item.id,
           user_id: uid,
-          month_id: mkKey(item.year, item.month),
-          year: item.year,
-          month: item.month,
+          month_id: item.month_id || mkKey(expYear, expMonth),
+          year: expYear,
+          month: expMonth,
           tanggal: item.tanggal,
           keperluan: item.keperluan,
           kategori: item.kategori,
@@ -445,6 +470,7 @@
         res.data.catatan = res.data.catatan || memoText;
         return res.data;
       } catch (e) {
+        console.warn("saveExpense cloud fallback:", e);
         var list = this._getLocal("expenses");
         var idx = list.findIndex(function (x) { return x.id === item.id; });
         if (idx >= 0) list[idx] = item; else list.unshift(item);
