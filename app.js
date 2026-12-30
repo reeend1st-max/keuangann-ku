@@ -2734,7 +2734,7 @@ function TabunganView(p) {
                   var isSetor = item.tipe === "setoran";
                   return React.createElement(
                     "tr",
-                    { key: item.id },
+                    { key: item.id, className: p.highlightId === item.id ? "anim-row-flash is-butter" : undefined },
                     React.createElement("td", null, item.tanggal || "-"),
                     React.createElement(
                       "td",
@@ -4126,7 +4126,7 @@ function PemasukanView(p) {
               rows.map(function (item) {
                 return React.createElement(
                   "tr",
-                  { key: item.id },
+                  { key: item.id, className: p.highlightId === item.id ? "anim-row-flash is-sage" : undefined },
                   React.createElement(
                     "td",
                     { style: { fontWeight: 500 } },
@@ -4413,7 +4413,7 @@ function PengeluaranView(p) {
                 var isWant = item.nw === "Want";
                 return React.createElement(
                   "tr",
-                  { key: item.id },
+                  { key: item.id, className: p.highlightId === item.id ? "anim-row-flash is-rose" : undefined },
                   React.createElement(
                     "td",
                     { style: { fontWeight: 500 } },
@@ -7502,6 +7502,59 @@ function ZakatView(p) {
         )
   );
 }
+// -- Skeleton Shimmer Loading Screen ------------------------------------------
+function LoadingSkeleton() {
+  return React.createElement(
+    "div",
+    { className: "nb-skel-page", role: "status", "aria-label": "Memuat data keuangan" },
+    React.createElement(
+      "div",
+      { className: "nb-skel-sidebar" },
+      React.createElement("div", { className: "nb-skel-bar", style: { width: "68%", height: 22, marginBottom: 20 } }),
+      [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+        return React.createElement("div", { key: i, className: "nb-skel-bar", style: { width: (i === 0 ? "100%" : (70 + (i % 3) * 10) + "%"), height: 28, marginBottom: 8, borderRadius: 8 } });
+      })
+    ),
+    React.createElement(
+      "div",
+      { className: "nb-skel-main" },
+      React.createElement(
+        "div",
+        { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 18 } },
+        React.createElement("div", { className: "nb-skel-bar", style: { width: 220, height: 34, borderRadius: 10 } }),
+        React.createElement(
+          "div",
+          { style: { display: "flex", gap: 8 } },
+          React.createElement("div", { className: "nb-skel-bar", style: { width: 92, height: 34, borderRadius: 10 } }),
+          React.createElement("div", { className: "nb-skel-bar", style: { width: 78, height: 34, borderRadius: 10 } }),
+          React.createElement("div", { className: "nb-skel-bar", style: { width: 82, height: 34, borderRadius: 10 } })
+        )
+      ),
+      React.createElement(
+        "div",
+        { className: "nb-skel-grid" },
+        [0, 1, 2, 3].map(function (i) {
+          return React.createElement(
+            "div",
+            { key: i, className: "nb-skel-card" },
+            React.createElement("div", { className: "nb-skel-bar", style: { width: "42%", height: 12, marginBottom: 10 } }),
+            React.createElement("div", { className: "nb-skel-bar", style: { width: "74%", height: 26, marginBottom: 12 } }),
+            React.createElement("div", { className: "nb-skel-bar", style: { width: "100%", height: 20, borderRadius: 6 } })
+          );
+        })
+      ),
+      React.createElement(
+        "div",
+        { className: "nb-skel-card", style: { marginTop: 22, padding: 18 } },
+        React.createElement("div", { className: "nb-skel-bar", style: { width: 190, height: 18, marginBottom: 14 } }),
+        [0, 1, 2, 3, 4].map(function (i) {
+          return React.createElement("div", { key: i, className: "nb-skel-bar", style: { width: "100%", height: 26, marginBottom: 10, borderRadius: 6 } });
+        })
+      )
+    )
+  );
+}
+
 function App() {
   var _u = useState(null), user = _u[0], setUser = _u[1];
   var _cs = useState(true), checkingSession = _cs[0], setCheckingSession = _cs[1];
@@ -7531,6 +7584,14 @@ function App() {
   }), pinCfg = _pc[0], setPinCfg = _pc[1];
   var _pu = useState(false), pinUnlocked = _pu[0], setPinUnlocked = _pu[1];
   var _spm = useState(false), showPinModal = _spm[0], setShowPinModal = _spm[1];
+  var _rtx = useState(""), recentTxId = _rtx[0], setRecentTxId = _rtx[1];
+  var recentTimerRef = React.useRef(null);
+  var flashRecentRow = useCallback(function (id) {
+    if (!id) return;
+    setRecentTxId(String(id));
+    if (recentTimerRef.current) clearTimeout(recentTimerRef.current);
+    recentTimerRef.current = setTimeout(function () { setRecentTxId(""); }, 1800);
+  }, []);
   var _pdd = useState(function () {
     try {
       var saved = localStorage.getItem("keuangan_payday_date");
@@ -7667,6 +7728,7 @@ function App() {
   var saveExpense = useCallback(function (item) {
     window.Api.saveExpense(item).then(function (saved) {
       setExpenses(function (p) { return p.some(function (e) { return e.id === saved.id; }) ? p.map(function (e) { return e.id === saved.id ? saved : e; }) : [].concat(p, [saved]); });
+      flashRecentRow(saved.id);
 
       var catLower = (saved.kategori || "").toLowerCase();
       var reqLower = (saved.keperluan || "").toLowerCase();
@@ -7698,9 +7760,10 @@ function App() {
   var saveIncome = useCallback(function (item) {
     window.Api.saveIncome(item).then(function (saved) {
       setIncome(function (p) { return p.some(function (i) { return i.id === saved.id; }) ? p.map(function (i) { return i.id === saved.id ? saved : i; }) : [].concat(p, [saved]); });
+      flashRecentRow(saved.id);
     }).catch(function (e) { tk.show(e.message || "Gagal menyimpan pemasukan.", "error"); });
     setEditInc(null);
-  }, []);
+  }, [flashRecentRow, tk]);
 
   var handleTransferSavings = useCallback(function (itemOut, itemIn) {
     setSyncStatus("syncing");
@@ -7721,6 +7784,7 @@ function App() {
   var saveSaving = useCallback(function (item) {
     window.Api.saveSaving(item).then(function (saved) {
       setSavings(function (p) { return p.some(function (s) { return s.id === saved.id; }) ? p.map(function (s) { return s.id === saved.id ? saved : s; }) : [].concat(p, [saved]); });
+      flashRecentRow(saved.id);
 
       var savIdStr = String(saved.id || "");
       var isAutoFromExp = savIdStr.indexOf("sav_auto_") === 0;
@@ -7803,7 +7867,7 @@ function App() {
       onForgotPinLogout: handleForgotPinLogout
     });
   }
-  if (loading) return React.createElement("div", { style: { background: T.bg, width: "100vw", height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 16, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" } }, React.createElement(SmartWalletLogo, { size: 48 }), React.createElement("div", { style: { fontSize: 16, color: T.textSub, fontWeight: 600 } }, "Memuat data..."));
+  if (loading) return React.createElement(LoadingSkeleton);
 
   return React.createElement(
     "div",
@@ -7859,6 +7923,9 @@ function App() {
       React.createElement(
         "main",
         { style: { flex: 1, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column" } },
+      React.createElement(
+        "div",
+        { key: "page-" + view, className: "anim-page-enter", style: { flex: 1, display: "flex", flexDirection: "column", minWidth: 0 } },
       (function () {
         if (view === "dashboard") return React.createElement(DashboardView, {
           onNavigate: setView,
@@ -7875,10 +7942,10 @@ function App() {
           onAddExpense: function () { setEditExp(null); setSEF(true); },
           onAddSaving: function (t) { setDST(t || "setoran"); setEditSav(null); setSSF(true); }
         });
-        if (view === "pemasukan") return React.createElement(PemasukanView, { key: "view-inc", income: income, paydayDate: paydayDate, onAdd: function () { setEditInc(null); setSIF(true); }, onEdit: function (item) { setEditInc(item); setSIF(true); }, onDelete: function (id) { setDT({ type: "income", id: id }); } });
-        if (view === "pengeluaran") return React.createElement(PengeluaranView, { key: "view-exp", expenses: expenses, paydayDate: paydayDate, onAdd: function () { setEditExp(null); setSEF(true); }, onEdit: function (item) { setEditExp(item); setSEF(true); }, onDelete: function (id, item) { var lbl = item ? (item.keperluan + " (" + fmt(item.nominal) + ")") : ""; setDT({ type: "expense", id: id, label: lbl }); }, onOpenRepeat: function () { setShowRepeatModal(true); } });
+        if (view === "pemasukan") return React.createElement(PemasukanView, { key: "view-inc", highlightId: recentTxId, income: income, paydayDate: paydayDate, onAdd: function () { setEditInc(null); setSIF(true); }, onEdit: function (item) { setEditInc(item); setSIF(true); }, onDelete: function (id) { setDT({ type: "income", id: id }); } });
+        if (view === "pengeluaran") return React.createElement(PengeluaranView, { key: "view-exp", highlightId: recentTxId, expenses: expenses, paydayDate: paydayDate, onAdd: function () { setEditExp(null); setSEF(true); }, onEdit: function (item) { setEditExp(item); setSEF(true); }, onDelete: function (id, item) { var lbl = item ? (item.keperluan + " (" + fmt(item.nominal) + ")") : ""; setDT({ type: "expense", id: id, label: lbl }); }, onOpenRepeat: function () { setShowRepeatModal(true); } });
         if (view === "kalender-harian") return React.createElement(KalenderPengeluaranView, { key: "view-kph", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onEdit: function (item) { setEditExp(item); setSEF(true); }, onSave: saveExpense, onAddExpense: function () { setEditExp(null); setSEF(true); } });
-        if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", savings: savings, paydayDate: paydayDate, showToast: tk.show, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); }, onQuickChangeLoc: function (item, nextLoc) {
+        if (view === "tabungan") return React.createElement(TabunganView, { key: "view-sav", highlightId: recentTxId, savings: savings, paydayDate: paydayDate, showToast: tk.show, onAdd: function (tipe) { setDST(tipe || "setoran"); setEditSav(null); setSSF(true); }, onEdit: function (item) { setEditSav(item); setSSF(true); }, onDelete: function (id) { setDT({ type: "saving", id: id }); }, onOpenTransfer: function () { setSTF(true); }, onQuickChangeLoc: function (item, nextLoc) {
           var updatedItem = Object.assign({}, item, { lokasi: nextLoc });
           window.Api.saveSaving(updatedItem).then(function (saved) {
             setSavings(function (prev) { return prev.map(function (s) { return s.id === saved.id ? saved : s; }); });
@@ -7891,6 +7958,7 @@ function App() {
         if (view === "zakat") return React.createElement(ZakatView, { key: "view-zkt", expenses: expenses, income: income, savings: savings, paydayDate: paydayDate, onSaveExpense: saveExpense, showToast: tk.show });
         return null;
       })()
+      )
       )
     ),
     React.createElement(ExpenseForm, { key: "modal-exp", open: showExpForm, onClose: function () { setSEF(false); setEditExp(null); }, onSave: saveExpense, initial: editingExp, showToast: tk.show }),
