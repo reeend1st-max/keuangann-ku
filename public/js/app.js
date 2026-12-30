@@ -6,32 +6,32 @@ var useState = React.useState;
 var useEffect = React.useEffect;
 var useCallback = React.useCallback;
 
-// -- Theme Design Tokens (Soft Neo-Brutalism Light & Dark Palette) -----------
+// -- Theme Design Tokens (Morning Mist Soft Gradient Light & Dark Palette) ---
 var LIGHT_THEME = {
-  bg: "#FAF8F2",
-  surface: "#FFFDF8",
+  bg: "#EEF4FA",
+  surface: "#F8FBFF",
   card: "#FFFFFF",
-  panel: "#F4F0E6",
-  border: "#D4CFC2",
-  ink: "#27272A",
-  sidebar: "#FFFDF8",
-  sidebarText: "#27272A",
-  sidebarSub: "#6B6860",
+  panel: "#EBF1F8",
+  border: "#CBD6E2",
+  ink: "#24303C",
+  sidebar: "#F8FBFF",
+  sidebarText: "#24303C",
+  sidebarSub: "#5A6B7C",
   teal: "#2B5B84",
-  tealDim: "#DCE6F2",
+  tealDim: "#CFE4F7",
   sage: "#1E4631",
-  sageDim: "#D8EDE0",
+  sageDim: "#CBEAD9",
   coral: "#6B2626",
-  coralDim: "#F6D9D9",
-  amber: "#4A3810",
-  amberDim: "#F5E1A4",
-  sky: "#2B5B84",
-  skyDim: "#DCE6F2",
-  violet: "#4B3B6B",
-  violetDim: "#E6E0F4",
-  text: "#18181B",
-  textSub: "#52525B",
-  textDim: "#71717A",
+  coralDim: "#F5D2D3",
+  amber: "#24303C",
+  amberDim: "#D4E6F6",
+  sky: "#243B53",
+  skyDim: "#CFE4F7",
+  violet: "#3C4663",
+  violetDim: "#DCE4F2",
+  text: "#1E293B",
+  textSub: "#4E5D6C",
+  textDim: "#6E7F91",
   inputBg: "#FFFFFF"
 };
 
