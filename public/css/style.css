@@ -1977,6 +1977,90 @@ body.dark-mode {
   transform: translateX(2px);
 }
 
+/* 7. Sparkline, Heatmap & Burn-Down Charts */
+.nb-sparkline {
+  width: 100%;
+  height: 28px;
+  display: block;
+  margin-top: 8px;
+  overflow: visible;
+}
+@keyframes animSparkDraw {
+  0% { opacity: 0; transform: translateY(2px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.anim-spark-line {
+  animation: animSparkDraw 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-burn-fade {
+  animation: animSparkDraw 0.55s ease-out both;
+}
+.nb-heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.nb-heatmap-cell {
+  aspect-ratio: 1 / 1;
+  min-height: 30px;
+  border-radius: 7px;
+  border: 1.5px solid #27272A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
+  cursor: default;
+}
+.nb-heatmap-cell:hover {
+  transform: scale(1.08);
+  box-shadow: 2px 2px 0px #27272A;
+  z-index: 2;
+}
+.nb-heatmap-cell.is-future {
+  opacity: 0.42;
+}
+.nb-heatmap-cell.is-today {
+  box-shadow: 0 0 0 2px #27272A, inset 0 0 0 1px #FFFFFF;
+}
+.nb-heatmap-day {
+  line-height: 1;
+}
+.nb-heatmap-cell.is-lvl-0, .nb-hm-swatch.is-lvl-0 { background: #F4F1EA; color: #71717A; }
+.nb-heatmap-cell.is-lvl-1, .nb-hm-swatch.is-lvl-1 { background: #F9E8C8; color: #4A3810; }
+.nb-heatmap-cell.is-lvl-2, .nb-hm-swatch.is-lvl-2 { background: #F5D0C5; color: #6B2626; }
+.nb-heatmap-cell.is-lvl-3, .nb-hm-swatch.is-lvl-3 { background: #EAA8A8; color: #4A1414; }
+.nb-heatmap-cell.is-lvl-4, .nb-hm-swatch.is-lvl-4 { background: #D97A7A; color: #FFFFFF; }
+.dark-mode .nb-heatmap-cell.is-lvl-0, .dark-mode .nb-hm-swatch.is-lvl-0 { background: #27272A; color: #A1A1AA; }
+.nb-heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #71717A;
+  margin-top: 10px;
+}
+.nb-hm-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid #27272A;
+  display: inline-block;
+}
+.nb-burndown-wrap {
+  width: 100%;
+  margin-top: 6px;
+}
+.nb-burndown-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 /* Accessibility: Respect OS reduced motion setting */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
