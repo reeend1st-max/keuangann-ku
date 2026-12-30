@@ -3590,6 +3590,57 @@ function isRealWithdrawal(s) {
   return true;
 }
 
+// -- Mini Sparkline SVG Component (lightweight) --------------------------------
+function MiniSparkline(p) {
+  var values = Array.isArray(p.values) ? p.values : [];
+  if (values.length < 2) return null;
+  var w = 140;
+  var h = 28;
+  var padX = 4;
+  var padY = 4;
+  var maxVal = Math.max.apply(null, values.concat([0]));
+  var minVal = Math.min.apply(null, values.concat([0]));
+  var range = Math.max(1, maxVal - minVal);
+  var stepX = (w - padX * 2) / (values.length - 1);
+
+  var pts = values.map(function (v, idx) {
+    var x = padX + idx * stepX;
+    var y = (h - padY) - (((v - minVal) / range) * (h - padY * 2));
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), v: v };
+  });
+
+  var linePath = pts.map(function (pt, idx) {
+    return (idx === 0 ? "M " : "L ") + pt.x + " " + pt.y;
+  }).join(" ");
+
+  var areaPath = linePath + " L " + pts[pts.length - 1].x + " " + (h - 1) + " L " + pts[0].x + " " + (h - 1) + " Z";
+  var lastPt = pts[pts.length - 1];
+  var stroke = p.stroke || "#27272A";
+  var fill = p.fill || "rgba(39,39,42,0.12)";
+
+  return React.createElement(
+    "svg",
+    {
+      className: "nb-sparkline",
+      viewBox: "0 0 " + w + " " + h,
+      preserveAspectRatio: "none",
+      role: "img",
+      "aria-label": p.label || "Trend 6 siklus"
+    },
+    React.createElement("path", { d: areaPath, fill: fill }),
+    React.createElement("path", {
+      d: linePath,
+      fill: "none",
+      stroke: stroke,
+      strokeWidth: 2,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      className: "anim-spark-line"
+    }),
+    React.createElement("circle", { cx: lastPt.x, cy: lastPt.y, r: 2.8, fill: stroke })
+  );
+}
+
 // -- Dashboard View (Ringkasan) ------------------------------------------------
 // -- Dashboard View (Ringkasan - Fintech Wise/Revolut Layout) -----------------
 function DashboardView(p) {
@@ -3622,6 +3673,36 @@ function DashboardView(p) {
   var totalSetoran = p.savings.filter(function (s) { return s.tipe === "setoran"; }).reduce(function (a, s) { return a + s.nominal; }, 0);
   var totalPenarikan = p.savings.filter(function (s) { return s.tipe === "penarikan"; }).reduce(function (a, s) { return a + s.nominal; }, 0);
   var saldoTab = totalSetoran - totalPenarikan;
+
+  // Sparkline 6 siklus terakhir (termasuk siklus berjalan)
+  var sparkCycles = [];
+  var spCursor = new Date(curPeriod.startDate.getFullYear(), curPeriod.startDate.getMonth(), curPeriod.startDate.getDate());
+  for (var si = 0; si < 6; si++) {
+    var spPr = getFinancialPeriod(spCursor, paydayDate);
+    sparkCycles.unshift(spPr);
+    spCursor.setMonth(spCursor.getMonth() - 1);
+  }
+  var sparkIncVals = sparkCycles.map(function (cp) {
+    return (p.income || []).filter(function (i) {
+      return getFinancialPeriod(i.tanggal || i.date, paydayDate).cycleKey === cp.cycleKey;
+    }).reduce(function (s, i) { return s + (i.nominal || 0); }, 0);
+  });
+  var sparkExpVals = sparkCycles.map(function (cp) {
+    return (p.expenses || []).filter(function (e) {
+      return getFinancialPeriod(e.tanggal || e.date, paydayDate).cycleKey === cp.cycleKey;
+    }).reduce(function (s, e) { return s + (e.nominal || 0); }, 0);
+  });
+  var sparkSavVals = [];
+  sparkCycles.forEach(function (cp) {
+    var endMs = cp.endDate.getTime();
+    var cumSav = (p.savings || []).reduce(function (acc, s) {
+      var dp = parseDateParts(s.tanggal || s.date);
+      var sMs = new Date(dp.year, dp.month - 1, dp.day).getTime();
+      if (sMs > endMs) return acc;
+      return acc + (s.tipe === "setoran" ? (s.nominal || 0) : -(s.nominal || 0));
+    }, 0);
+    sparkSavVals.push(Math.max(0, cumSav));
+  });
 
   // Recent transactions feed (combined income & expense)
   var allRecent = sortNewestFirst([].concat(
@@ -3737,7 +3818,13 @@ function DashboardView(p) {
               "div",
               { className: "nb-card-val", style: { color: window.darkMode ? "#6EE7B7" : "#1E4631" } },
               "+" + fmt(tInc)
-            )
+            ),
+            React.createElement(MiniSparkline, {
+              values: sparkIncVals,
+              stroke: window.darkMode ? "#6EE7B7" : "#2F855A",
+              fill: window.darkMode ? "rgba(110,231,183,0.16)" : "rgba(47,133,90,0.14)",
+              label: "Tren pemasukan 6 siklus"
+            })
           )
         )
       ),
@@ -3763,7 +3850,13 @@ function DashboardView(p) {
               "div",
               { className: "nb-card-val", style: { color: window.darkMode ? "#FCA5A5" : "#6B2626" } },
               "-" + fmt(tExp)
-            )
+            ),
+            React.createElement(MiniSparkline, {
+              values: sparkExpVals,
+              stroke: window.darkMode ? "#FCA5A5" : "#9B2C2C",
+              fill: window.darkMode ? "rgba(252,165,165,0.16)" : "rgba(155,44,44,0.14)",
+              label: "Tren pengeluaran 6 siklus"
+            })
           )
         )
       ),
@@ -3784,7 +3877,13 @@ function DashboardView(p) {
               "div",
               { className: "nb-card-val", style: { color: window.darkMode ? "#93C5FD" : "#243B53" } },
               fmt(saldoTab)
-            )
+            ),
+            React.createElement(MiniSparkline, {
+              values: sparkSavVals,
+              stroke: window.darkMode ? "#93C5FD" : "#2B6CB0",
+              fill: window.darkMode ? "rgba(147,197,253,0.16)" : "rgba(43,108,176,0.14)",
+              label: "Tren tabungan 6 siklus"
+            })
           )
         )
       )
@@ -4483,6 +4582,74 @@ function AnalisisBulananView(p) {
   var remainingDays = Math.max(0, totalCycleDays - elapsedDays);
   var avgDailyExp = elapsedDays > 0 ? Math.round(tExp / elapsedDays) : 0;
 
+  // Data burn-down saldo kumulatif (startDate -> endDate)
+  var dailyIncMap = {};
+  mInc.forEach(function (i) {
+    var dp = parseDateParts(i.tanggal || i.date);
+    var dk = dp.year + "-" + String(dp.month).padStart(2, "0") + "-" + String(dp.day).padStart(2, "0");
+    dailyIncMap[dk] = (dailyIncMap[dk] || 0) + (i.nominal || 0);
+  });
+  mWithdrawals.forEach(function (w) {
+    var dp = parseDateParts(w.tanggal || w.date);
+    var dk = dp.year + "-" + String(dp.month).padStart(2, "0") + "-" + String(dp.day).padStart(2, "0");
+    dailyIncMap[dk] = (dailyIncMap[dk] || 0) + (w.nominal || 0);
+  });
+
+  var burnBudgetBase = tInc + tPenarikan;
+  var cumExp = 0;
+  var burnSeries = [];
+  dailySeries.forEach(function (d, idx) {
+    cumExp += d.amount;
+    var actualBal = burnBudgetBase - cumExp;
+    var idealBal = totalCycleDays > 1
+      ? Math.round(burnBudgetBase * (1 - idx / (totalCycleDays - 1)))
+      : burnBudgetBase;
+    burnSeries.push({
+      key: d.key,
+      day: d.day,
+      monthShort: d.monthShort,
+      actual: actualBal,
+      ideal: idealBal,
+      isToday: d.isToday,
+      isFuture: d.isFuture
+    });
+  });
+
+  var burnW = 420;
+  var burnH = 180;
+  var burnPadL = 12;
+  var burnPadR = 12;
+  var burnPadT = 16;
+  var burnPadB = 26;
+  var burnPlotW = burnW - burnPadL - burnPadR;
+  var burnPlotH = burnH - burnPadT - burnPadB;
+  var burnAllVals = [0, burnBudgetBase].concat(burnSeries.filter(function (b) { return !b.isFuture; }).map(function (b) { return b.actual; }));
+  var burnMax = Math.max(1, Math.max.apply(null, burnAllVals));
+  var burnMin = Math.min(0, Math.min.apply(null, burnAllVals));
+  var burnRange = Math.max(1, burnMax - burnMin);
+
+  function burnX(idx) {
+    if (burnSeries.length <= 1) return burnPadL;
+    return burnPadL + (idx / (burnSeries.length - 1)) * burnPlotW;
+  }
+  function burnY(val) {
+    return burnPadT + (1 - (val - burnMin) / burnRange) * burnPlotH;
+  }
+
+  var actualBurnPts = burnSeries.map(function (b, idx) {
+    return { x: Number(burnX(idx).toFixed(1)), y: Number(burnY(b.actual).toFixed(1)), isFuture: b.isFuture, isToday: b.isToday, actual: b.actual, day: b.day, monthShort: b.monthShort };
+  }).filter(function (pt) { return !pt.isFuture; });
+  var zeroY = Number(burnY(0).toFixed(1));
+  var burnActualLine = actualBurnPts.map(function (pt, idx) { return (idx === 0 ? "M " : "L ") + pt.x + " " + pt.y; }).join(" ");
+  var burnActualArea = actualBurnPts.length > 0
+    ? (burnActualLine + " L " + actualBurnPts[actualBurnPts.length - 1].x + " " + zeroY + " L " + actualBurnPts[0].x + " " + zeroY + " Z")
+    : "";
+  var burnIdealLine = burnSeries.length > 1
+    ? ("M " + Number(burnX(0).toFixed(1)) + " " + Number(burnY(burnBudgetBase).toFixed(1)) + " L " + Number(burnX(burnSeries.length - 1).toFixed(1)) + " " + zeroY)
+    : "";
+  var burnLastPt = actualBurnPts.length > 0 ? actualBurnPts[actualBurnPts.length - 1] : null;
+  var burnNegative = burnLastPt && burnLastPt.actual < 0;
+
   // Data 4 batang keseimbangan periode ini
   var balanceBars = [
     { key: "inc", label: "Pemasukan", val: tInc, fill: "#CBE5D4", textCol: "#1E4631" },
@@ -4729,6 +4896,129 @@ function AnalisisBulananView(p) {
           React.createElement("span", null, "Mulai: " + curP.startDateStr),
           React.createElement("span", null, "Hari ke-" + elapsedDays + " dari " + totalCycleDays + " hari"),
           React.createElement("span", null, "Akhir: " + curP.endDateStr)
+        )
+      )
+    ),
+
+    // 3b. Visual Baru: Heatmap Pengeluaran Harian & Burn-Down Sisa Saldo
+    React.createElement(
+      "div",
+      { className: "nb-charts-grid", style: { marginTop: 24 } },
+      // Heatmap ala GitHub Contribution
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-section-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-rose" }),
+        React.createElement(
+          "div",
+          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, flexWrap: "wrap" } },
+          React.createElement("div", { className: "notion-h2", style: { borderBottom: "none", paddingBottom: 0, margin: 0 } }, "Heatmap Pengeluaran"),
+          React.createElement("span", { className: "notion-tag notion-tag-gray" }, "Ala GitHub")
+        ),
+        React.createElement(
+          "div",
+          { className: "nb-heatmap-grid" },
+          dailySeries.map(function (d) {
+            var ratio = maxDailyExp > 0 ? (d.amount / maxDailyExp) : 0;
+            var lvl = 0;
+            if (d.amount > 0) {
+              if (ratio > 0.8) lvl = 4;
+              else if (ratio > 0.55) lvl = 3;
+              else if (ratio > 0.25) lvl = 2;
+              else lvl = 1;
+            }
+            var tip = d.day + " " + d.monthShort + ": " + (d.amount > 0 ? ("-" + fmt(d.amount)) : "Rp 0") + (d.isToday ? " (Hari Ini)" : "");
+            return React.createElement(
+              "div",
+              {
+                key: "hm-" + d.key,
+                className: "nb-heatmap-cell is-lvl-" + lvl + (d.isToday ? " is-today" : "") + (d.isFuture ? " is-future" : ""),
+                title: tip
+              },
+              React.createElement("span", { className: "nb-heatmap-day" }, d.day)
+            );
+          })
+        ),
+        React.createElement(
+          "div",
+          { className: "nb-heatmap-legend" },
+          React.createElement("span", null, "Rp 0"),
+          React.createElement("span", { className: "nb-hm-swatch is-lvl-0" }),
+          React.createElement("span", { className: "nb-hm-swatch is-lvl-1" }),
+          React.createElement("span", { className: "nb-hm-swatch is-lvl-2" }),
+          React.createElement("span", { className: "nb-hm-swatch is-lvl-3" }),
+          React.createElement("span", { className: "nb-hm-swatch is-lvl-4" }),
+          React.createElement("span", null, "Tertinggi")
+        )
+      ),
+
+      // Grafik Area Kumulatif (Burn-Down Sisa Saldo)
+      React.createElement(
+        "div",
+        { className: "nb-folder-card nb-section-card" },
+        React.createElement("div", { className: "nb-folder-tab nb-tab-butter" }),
+        React.createElement(
+          "div",
+          { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, flexWrap: "wrap" } },
+          React.createElement("div", { className: "notion-h2", style: { borderBottom: "none", paddingBottom: 0, margin: 0 } }, "Burn-Down Sisa Saldo"),
+          React.createElement(
+            "span",
+            { className: "notion-tag " + (burnNegative ? "notion-tag-red" : "notion-tag-green") },
+            burnLastPt ? ((burnLastPt.actual < 0 ? "-" : "") + fmt(Math.abs(burnLastPt.actual))) : "Rp 0"
+          )
+        ),
+        React.createElement(
+          "div",
+          { className: "nb-burndown-wrap" },
+          React.createElement(
+            "svg",
+            { viewBox: "0 0 " + burnW + " " + burnH, className: "nb-burndown-svg", role: "img", "aria-label": "Grafik burn-down sisa saldo siklus berjalan" },
+            React.createElement("line", {
+              x1: burnPadL,
+              y1: zeroY,
+              x2: burnW - burnPadR,
+              y2: zeroY,
+              stroke: window.darkMode ? "#52525B" : "#A1A1AA",
+              strokeWidth: 1.2
+            }),
+            burnIdealLine && React.createElement("path", {
+              d: burnIdealLine,
+              fill: "none",
+              stroke: window.darkMode ? "#71717A" : "#A1A1AA",
+              strokeWidth: 1.5,
+              strokeDasharray: "5 4"
+            }),
+            burnActualArea && React.createElement("path", {
+              d: burnActualArea,
+              fill: burnNegative ? "rgba(232,180,180,0.45)" : "rgba(245,225,164,0.55)",
+              className: "anim-burn-fade"
+            }),
+            burnActualLine && React.createElement("path", {
+              d: burnActualLine,
+              fill: "none",
+              stroke: burnNegative ? "#9B2C2C" : "#27272A",
+              strokeWidth: 2.5,
+              strokeLinecap: "round",
+              strokeLinejoin: "round",
+              className: "anim-spark-line"
+            }),
+            burnLastPt && React.createElement("circle", {
+              cx: burnLastPt.x,
+              cy: burnLastPt.y,
+              r: 4.5,
+              fill: burnNegative ? "#E03E3E" : "#F5E1A4",
+              stroke: "#27272A",
+              strokeWidth: 2
+            }),
+            React.createElement("text", { x: burnPadL, y: burnH - 8, fontSize: 10, fontWeight: 700, fill: "#71717A" }, curP.startDateStr.slice(0, 5)),
+            React.createElement("text", { x: burnW - burnPadR, y: burnH - 8, fontSize: 10, fontWeight: 700, fill: "#71717A", textAnchor: "end" }, curP.endDateStr.slice(0, 5))
+          ),
+          React.createElement(
+            "div",
+            { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11, color: "#71717A", fontWeight: 600, marginTop: 6, flexWrap: "wrap" } },
+            React.createElement("span", null, "Garis solid: Saldo aktual"),
+            React.createElement("span", null, "Garis putus: Laju ideal menuju Rp 0")
+          )
         )
       )
     ),
