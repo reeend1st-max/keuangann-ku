@@ -2061,6 +2061,117 @@ body.dark-mode {
   display: block;
 }
 
+/* 8. Page Transition, Row Pulse Highlight & Skeleton Shimmer */
+@keyframes animPageEnter {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.anim-page-enter {
+  animation: animPageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes animRowFlashSage {
+  0% { background-color: #C7E8D2; }
+  55% { background-color: #E3F4E9; }
+  100% { background-color: transparent; }
+}
+@keyframes animRowFlashRose {
+  0% { background-color: #F6CDCD; }
+  55% { background-color: #FBE6E6; }
+  100% { background-color: transparent; }
+}
+@keyframes animRowFlashButter {
+  0% { background-color: #F5E1A4; }
+  55% { background-color: #FAF0D1; }
+  100% { background-color: transparent; }
+}
+.anim-row-flash.is-sage > td {
+  animation: animRowFlashSage 1.7s ease-out both;
+}
+.anim-row-flash.is-rose > td {
+  animation: animRowFlashRose 1.7s ease-out both;
+}
+.anim-row-flash.is-butter > td {
+  animation: animRowFlashButter 1.7s ease-out both;
+}
+
+@keyframes animShimmer {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+.nb-skel-page {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  background: #FAF8F2;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.dark-mode .nb-skel-page {
+  background: #18181B;
+}
+.nb-skel-sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  padding: 20px 16px;
+  border-right: 2px solid #E5E0D5;
+  background: #FFFDF8;
+  box-sizing: border-box;
+}
+.dark-mode .nb-skel-sidebar {
+  background: #202020;
+  border-right-color: #3F3F46;
+}
+@media (max-width: 820px) {
+  .nb-skel-sidebar {
+    display: none;
+  }
+}
+.nb-skel-main {
+  flex: 1;
+  padding: 28px 32px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+@media (max-width: 640px) {
+  .nb-skel-main {
+    padding: 18px 16px;
+  }
+}
+.nb-skel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 720px) {
+  .nb-skel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.nb-skel-card {
+  background: #FFFFFF;
+  border: 2px solid #27272A;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 4px 4px 0px #27272A;
+  box-sizing: border-box;
+}
+.dark-mode .nb-skel-card {
+  background: #202024;
+  border-color: #3F3F46;
+  box-shadow: 4px 4px 0px #09090B;
+}
+.nb-skel-bar {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #ECE8DF 25%, #F7F4EC 50%, #ECE8DF 75%);
+  background-size: 220% 100%;
+  animation: animShimmer 1.35s ease-in-out infinite;
+}
+.dark-mode .nb-skel-bar {
+  background: linear-gradient(90deg, #27272A 25%, #34343B 50%, #27272A 75%);
+  background-size: 220% 100%;
+}
+
 /* Accessibility: Respect OS reduced motion setting */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
