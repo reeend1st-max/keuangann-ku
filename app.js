@@ -1762,12 +1762,23 @@ function MemoDetailModal(p) {
 }
 
 // -- Expense Form --------------------------------------------------------------
+var PAY_METHODS = ["Transfer", "M-Banking", "E-Wallet", "Cash", "QRIS", "Debit", "Kredit"];
+function getDefaultPayMethod() {
+  if (window.Api && window.Api.getDefaultPayMethod) return window.Api.getDefaultPayMethod();
+  try {
+    var saved = localStorage.getItem("kq_default_pay_method");
+    if (saved && saved.trim()) return saved.trim();
+  } catch (e) {}
+  return "Transfer";
+}
+
 function ExpenseForm(p) {
   var _t = useState(todayStr()), tanggal = _t[0], setTanggal = _t[1];
   var _k = useState("Makan & Minum"), keperluan = _k[0], setKeperluan = _k[1];
   var _cat = useState("Makan & Minum"), kategori = _cat[0], setKategori = _cat[1];
   var _nom = useState(""), nominal = _nom[0], setNominal = _nom[1];
-  var _bay = useState("Transfer"), bayar = _bay[0], setBayar = _bay[1];
+  var _bay = useState(getDefaultPayMethod), bayar = _bay[0], setBayar = _bay[1];
+  var _defBay = useState(getDefaultPayMethod), defaultBayar = _defBay[0], setDefaultBayar = _defBay[1];
   var _nw = useState("Need"), nw = _nw[0], setNw = _nw[1];
   var _c = useState(""), catatan = _c[0], setCatatan = _c[1];
   var _md = useState(""), memoDetail = _md[0], setMemoDetail = _md[1];
@@ -1776,19 +1787,21 @@ function ExpenseForm(p) {
   var _isRpt = useState(false), isRepeatTmpl = _isRpt[0], setIsRepeatTmpl = _isRpt[1];
 
   useEffect(function () {
+    var savedDef = getDefaultPayMethod();
+    setDefaultBayar(savedDef);
     if (p.initial) {
       setTanggal(p.initial.tanggal || todayStr());
       setKeperluan(p.initial.keperluan || "");
       setKategori(p.initial.kategori || "Makan & Minum");
       setNominal(formatRupiahInput(p.initial.nominal || ""));
-      setBayar(p.initial.bayar || "Transfer");
+      setBayar(p.initial.bayar || savedDef);
       setNw(p.initial.nw || "Need");
       setCatatan(p.initial.catatan || "");
       setMemoDetail(p.initial.memo_detail || p.initial.memo || "");
       setIsRepeatTmpl(false);
     } else {
       setTanggal(todayStr()); setKeperluan(""); setKategori("Makan & Minum");
-      setNominal(""); setBayar("Transfer"); setNw("Need"); setCatatan(""); setMemoDetail("");
+      setNominal(""); setBayar(savedDef); setNw("Need"); setCatatan(""); setMemoDetail("");
       setIsRepeatTmpl(false);
     }
     setErr("");
@@ -1895,7 +1908,64 @@ function ExpenseForm(p) {
           colors: [T.sky, T.violet]
         })
       ),
-      React.createElement("div", { style: { marginBottom: 14 } }, React.createElement(DSelect, { label: "Metode Pembayaran", value: bayar, onChange: setBayar, options: ["Transfer", "M-Banking", "E-Wallet", "Cash", "QRIS", "Debit", "Kredit"] })),
+      React.createElement(
+        "div",
+        { style: { display: "flex", flexDirection: "column", gap: 5, marginBottom: 14 } },
+        React.createElement(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
+          React.createElement("label", { style: { fontSize: 11, color: T.textSub, fontWeight: 700, textTransform: "uppercase" } }, "Metode Pembayaran"),
+          bayar === defaultBayar
+            ? React.createElement(
+                "span",
+                {
+                  style: {
+                    fontSize: 10,
+                    fontWeight: 800,
+                    color: window.darkMode ? "#93C5FD" : "#1E4631",
+                    background: window.darkMode ? "rgba(56,189,248,0.16)" : "#D8EDE0",
+                    border: "1px solid " + (window.darkMode ? "#38BDF8" : "#24303C"),
+                    borderRadius: 6,
+                    padding: "2px 7px"
+                  }
+                },
+                "Default Aktif"
+              )
+            : React.createElement(
+                "button",
+                {
+                  type: "button",
+                  onClick: function () {
+                    setDefaultBayar(bayar);
+                    if (window.Api && window.Api.saveDefaultPayMethod) {
+                      window.Api.saveDefaultPayMethod(bayar);
+                    } else {
+                      try { localStorage.setItem("kq_default_pay_method", bayar); } catch (e) {}
+                    }
+                    if (p.showToast) p.showToast("Default metode pembayaran diubah ke " + bayar + "!", "success");
+                  },
+                  style: {
+                    background: "none",
+                    border: "none",
+                    color: T.teal,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                    padding: 0,
+                    textDecoration: "underline"
+                  }
+                },
+                "Jadikan Default"
+              )
+        ),
+        React.createElement(DSelect, {
+          value: bayar,
+          onChange: setBayar,
+          options: PAY_METHODS.map(function (m) {
+            return { value: m, label: m === defaultBayar ? (m + " (Default)") : m };
+          })
+        })
+      ),
       React.createElement("div", { style: { marginBottom: 14 } }, React.createElement(DInput, { label: "Catatan Ringkas (opsional)", value: catatan, onChange: setCatatan, placeholder: "Keterangan singkat..." })),
       
       // Memo Detail Text Area
@@ -2823,7 +2893,7 @@ function TagihanForm(p) {
   var _nom = useState(initial.nominal ? formatRupiahInput(initial.nominal) : ""), nominal = _nom[0], setNominal = _nom[1];
   var _tgl = useState(initial.tanggal || todayStr()), tanggal = _tgl[0], setTanggal = _tgl[1];
   var _kat = useState(initial.kategori || "Tagihan"), kategori = _kat[0], setKategori = _kat[1];
-  var _met = useState(initial.metode || "Transfer"), metode = _met[0], setMetode = _met[1];
+  var _met = useState(initial.metode || getDefaultPayMethod()), metode = _met[0], setMetode = _met[1];
   var _rep = useState(initial.repeat || "monthly"), repeat = _rep[0], setRepeat = _rep[1];
   var _cat = useState(initial.catatan || ""), catatan = _cat[0], setCatatan = _cat[1];
   var _err = useState(""), err = _err[0], setErr = _err[1];
@@ -2841,7 +2911,7 @@ function TagihanForm(p) {
       setNominal(initial.nominal ? formatRupiahInput(initial.nominal) : "");
       setTanggal(initTgl);
       setKategori(initial.kategori || "Tagihan");
-      setMetode(initial.metode || "Transfer");
+      setMetode(initial.metode || getDefaultPayMethod());
       setRepeat(initial.repeat || "monthly");
       setCatatan(initial.catatan || "");
       setIsNextMonth(false);
@@ -2851,7 +2921,7 @@ function TagihanForm(p) {
       setErr("");
     } else if (p.open && !initial.id) {
       setNama(""); setNominal(""); setTanggal(todayStr()); setKategori("Tagihan");
-      setMetode("Transfer"); setRepeat("monthly"); setCatatan("");
+      setMetode(getDefaultPayMethod()); setRepeat("monthly"); setCatatan("");
       setIsNextMonth(false); setManualPast(false); setConfirmedOverdue(false); setShiftedFrom(null);
       setErr("");
     }
@@ -7704,6 +7774,10 @@ function App() {
       window.Api.syncPinLockFromCloud().then(function (cfg) {
         if (cfg && typeof cfg === "object") setPinCfg(cfg);
       }).catch(function () {});
+    }
+
+    if (window.Api && window.Api.syncDefaultPayMethodFromCloud) {
+      window.Api.syncDefaultPayMethodFromCloud().catch(function () {});
     }
   }, [user]);
 
