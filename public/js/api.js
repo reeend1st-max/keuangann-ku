@@ -854,6 +854,52 @@
         localStorage.removeItem("kq_pin_cfg");
       } catch (e) {}
     },
+
+    // -- Default Payment Method -----------------------------------------------
+    getDefaultPayMethod: function () {
+      try {
+        var val = localStorage.getItem("kq_default_pay_method");
+        if (val && typeof val === "string" && val.trim()) return val.trim();
+      } catch (e) {}
+      return "Transfer";
+    },
+
+    syncDefaultPayMethodFromCloud: async function () {
+      var localVal = this.getDefaultPayMethod();
+      try {
+        var isGuest = !!localStorage.getItem("keuanganku_guest_user");
+        if (!isGuest) {
+          var res = await sb.auth.getUser();
+          var user = res.data && res.data.user;
+          var metaVal = user && user.user_metadata && user.user_metadata.default_pay_method;
+          if (metaVal && typeof metaVal === "string" && metaVal.trim()) {
+            localStorage.setItem("kq_default_pay_method", metaVal.trim());
+            return metaVal.trim();
+          } else if (localVal && localVal !== "Transfer") {
+            await sb.auth.updateUser({ data: { default_pay_method: localVal } });
+          }
+        }
+      } catch (e) {
+        console.warn("Sync defaultPayMethod cloud:", e);
+      }
+      return localVal;
+    },
+
+    saveDefaultPayMethod: async function (method) {
+      var clean = String(method || "Transfer").trim() || "Transfer";
+      try {
+        localStorage.setItem("kq_default_pay_method", clean);
+      } catch (e) {}
+      try {
+        var isGuest = !!localStorage.getItem("keuanganku_guest_user");
+        if (!isGuest) {
+          await sb.auth.updateUser({ data: { default_pay_method: clean } });
+        }
+      } catch (e) {
+        console.warn("Save defaultPayMethod cloud:", e);
+      }
+      return clean;
+    },
   };
 
   window.Api = Api;
