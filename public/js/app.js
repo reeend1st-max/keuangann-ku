@@ -1787,7 +1787,7 @@ function ExpenseForm(p) {
   var _isRpt = useState(false), isRepeatTmpl = _isRpt[0], setIsRepeatTmpl = _isRpt[1];
 
   useEffect(function () {
-    var savedDef = getDefaultPayMethod();
+    var savedDef = p.defaultPayMethod || getDefaultPayMethod();
     setDefaultBayar(savedDef);
     if (p.initial) {
       setTanggal(p.initial.tanggal || todayStr());
@@ -1805,7 +1805,7 @@ function ExpenseForm(p) {
       setIsRepeatTmpl(false);
     }
     setErr("");
-  }, [p.initial, p.open]);
+  }, [p.initial, p.open, p.defaultPayMethod]);
 
   if (!p.open) return null;
 
@@ -1937,12 +1937,15 @@ function ExpenseForm(p) {
                   type: "button",
                   onClick: function () {
                     setDefaultBayar(bayar);
-                    if (window.Api && window.Api.saveDefaultPayMethod) {
+                    if (p.onChangeDefaultPayMethod) {
+                      p.onChangeDefaultPayMethod(bayar);
+                    } else if (window.Api && window.Api.saveDefaultPayMethod) {
                       window.Api.saveDefaultPayMethod(bayar);
+                      if (p.showToast) p.showToast("Default metode pembayaran diubah ke " + bayar + "!", "success");
                     } else {
                       try { localStorage.setItem("kq_default_pay_method", bayar); } catch (e) {}
+                      if (p.showToast) p.showToast("Default metode pembayaran diubah ke " + bayar + "!", "success");
                     }
-                    if (p.showToast) p.showToast("Default metode pembayaran diubah ke " + bayar + "!", "success");
                   },
                   style: {
                     background: "none",
@@ -6867,6 +6870,45 @@ function NotionSidebar(p) {
           },
           React.createElement("span", null, "Kunci PIN"),
           React.createElement("span", { style: { fontWeight: 600, color: p.pinEnabled ? "#1E4631" : "#787774" } }, p.pinEnabled ? "Aktif" : "Atur")
+        ),
+        React.createElement(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 6,
+              padding: "4px 8px",
+              fontSize: 12
+            }
+          },
+          React.createElement("span", { style: { color: window.darkMode ? "#D4D4D8" : "#24303C", fontWeight: 500, whiteSpace: "nowrap" } }, "Metode Default"),
+          React.createElement(
+            "select",
+            {
+              value: p.defaultPayMethod || "Transfer",
+              onChange: function (e) {
+                if (p.onChangeDefaultPayMethod) p.onChangeDefaultPayMethod(e.target.value);
+              },
+              title: "Pilih metode pembayaran default",
+              style: {
+                fontSize: 11,
+                fontWeight: 700,
+                padding: "3px 6px",
+                borderRadius: 6,
+                border: "1.5px solid " + (window.darkMode ? "#52525B" : "#24303C"),
+                background: window.darkMode ? "#27272A" : "#FFFFFF",
+                color: window.darkMode ? "#EDEDED" : "#1E293B",
+                cursor: "pointer",
+                outline: "none",
+                maxWidth: 110
+              }
+            },
+            PAY_METHODS.map(function (m) {
+              return React.createElement("option", { key: m, value: m }, m);
+            })
+          )
         )
       ),
 
@@ -7671,7 +7713,19 @@ function App() {
     }
   });
   var paydayDate = _pdd[0], setPaydayDate = _pdd[1];
+  var _dpm = useState(getDefaultPayMethod), defaultPayMethod = _dpm[0], setDefaultPayMethod = _dpm[1];
   var tk = useToast();
+
+  var updateDefaultPayMethod = useCallback(function (method) {
+    var clean = String(method || "Transfer").trim() || "Transfer";
+    setDefaultPayMethod(clean);
+    if (window.Api && window.Api.saveDefaultPayMethod) {
+      window.Api.saveDefaultPayMethod(clean);
+    } else {
+      try { localStorage.setItem("kq_default_pay_method", clean); } catch (e) {}
+    }
+    tk.show("Default metode pembayaran diubah ke " + clean + "!", "success");
+  }, [tk]);
 
   var updatePaydayDate = useCallback(function (newDate) {
     var val = Math.min(31, Math.max(1, parseInt(newDate, 10) || 28));
@@ -7777,7 +7831,9 @@ function App() {
     }
 
     if (window.Api && window.Api.syncDefaultPayMethodFromCloud) {
-      window.Api.syncDefaultPayMethodFromCloud().catch(function () {});
+      window.Api.syncDefaultPayMethodFromCloud().then(function (val) {
+        if (val && typeof val === "string") setDefaultPayMethod(val);
+      }).catch(function () {});
     }
   }, [user]);
 
@@ -7984,6 +8040,8 @@ function App() {
       onOpenChangePassword: function () { setIsPasswordRecovery(false); setShowChangePwModal(true); },
       pinEnabled: !!(pinCfg && pinCfg.enabled),
       onOpenPinSettings: function () { setShowPinModal(true); },
+      defaultPayMethod: defaultPayMethod,
+      onChangeDefaultPayMethod: updateDefaultPayMethod,
       syncStatus: syncStatus
     }),
     // Workspace Document Main Area
@@ -8035,7 +8093,7 @@ function App() {
       )
       )
     ),
-    React.createElement(ExpenseForm, { key: "modal-exp", open: showExpForm, onClose: function () { setSEF(false); setEditExp(null); }, onSave: saveExpense, initial: editingExp, showToast: tk.show }),
+    React.createElement(ExpenseForm, { key: "modal-exp", open: showExpForm, onClose: function () { setSEF(false); setEditExp(null); }, onSave: saveExpense, initial: editingExp, defaultPayMethod: defaultPayMethod, onChangeDefaultPayMethod: updateDefaultPayMethod, showToast: tk.show }),
     React.createElement(IncomeForm, { key: "modal-inc", open: showIncForm, onClose: function () { setSIF(false); setEditInc(null); }, onSave: saveIncome, initial: editingInc, showToast: tk.show }),
     React.createElement(SavingForm, { key: "modal-sav", open: showSavForm, onClose: function () { setSSF(false); setEditSav(null); }, onSave: saveSaving, initial: editingSav, defaultTipe: defaultSavTipe, showToast: tk.show }),
     React.createElement(TransferModal, { key: "modal-trf", open: showTransferModal, onClose: function () { setSTF(false); }, onTransfer: handleTransferSavings }),
